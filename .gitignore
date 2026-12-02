@@ -34,7 +34,8 @@ canoe_gateway/*.ini
 
 # IDE
 .idea/
-.vscode/
+.vscode/*
+!.vscode/launch.json
 
 # OS
 .DS_Store

@@ -1,0 +1,28 @@
+Jetson 侧运行步骤（电脑通过 VS Code Remote-SSH 操作）
+
+一、连接 Jetson
+1. 在电脑的 VS Code 安装 Remote - SSH 扩展。
+2. 按 Ctrl+Shift+P，选择“Remote-SSH: Connect to Host...”。
+3. 输入 nvidia@100.65.7.57，按提示完成登录。
+4. 在远程 VS Code 窗口打开文件夹 /home/nvidia/Code。
+5. 打开 3 个集成终端（菜单“终端”→“新建终端”）。以下命令均在远程终端执行，不需要再次输入 ssh。
+
+二、终端 1：启动 Jetson 边缘端
+cd /home/nvidia/Code/jetson_video
+python start_edge.py
+
+三、终端 2：连接 S32K344_WIFI 并启动 WiFi 报文发送程序
+sudo nmcli device wifi rescan ifname wlP7p1s0
+nmcli device wifi list ifname wlP7p1s0
+sudo nmcli device wifi connect "S32K344_WIFI" password "autocan4023" ifname wlP7p1s0
+cd /home/nvidia/Code/wifi_sender
+python bms_wifi_sender.py
+
+四、终端 3：启动 BLE 报文发送程序
+cd /home/nvidia/Code/ble_sender
+python ble_s32_sender.py
+
+说明：
+- 三个 Python 程序需要同时运行，保持对应终端开启。
+- 如果连接 WiFi 时 Remote-SSH 断开，在电脑的 VS Code 重新连接 nvidia@100.65.7.57，再继续执行剩余命令。
+- 停止某个程序时，在对应终端按 Ctrl+C。

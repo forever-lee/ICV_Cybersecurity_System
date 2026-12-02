@@ -41,13 +41,9 @@ D:\Anconda\envs\TM\python.exe run_cloud.py
 - `PUBLIC_DASHBOARD_URL`：cpolar 映射后的公网地址；
 - `INGEST_TOKEN`：Jetson 上传数据使用的 Token，必须与 `start_edge.py` 中的 `DEFAULT_VEHICLE_INGEST_TOKEN` 一致；
 - `DASHBOARD_ACCESS_TOKEN`：管理大屏访问口令；
-- `HOST`、`PORT`：云端监听地址和端口。
+- `HOST`、`PORT`、`VIDEO_PORT`：云端监听地址、数据端口和视频端口。
 
-默认监听：
-
-```text
-http://0.0.0.0:8001
-```
+同一个云端进程同时监听数据端口 `8001` 和视频端口 `8002`，共享车辆状态与视频缓冲。
 
 确认电脑 A 本机健康检查正常：
 
@@ -55,10 +51,15 @@ http://0.0.0.0:8001
 curl.exe http://127.0.0.1:8001/healthz
 ```
 
-当前已使用 cpolar 将电脑 A 的 `8001` 端口映射到源码中的公网地址。映射域名变化时，同时修改 `run_cloud.py` 的 `PUBLIC_DASHBOARD_URL`，以及 `jetson_edge/start_edge.py` 的 `DEFAULT_CLOUD_HTTP_URL` 和 `DEFAULT_CLOUD_WS_URL`。
+cpolar 的 `icvsec` 隧道映射 `127.0.0.1:8001`，`video` 隧道映射
+`127.0.0.1:8002`。数据端口提供管理页面、蓝牙、车身、WiFi、导航、
+指标和短时视频凭证；视频端口只提供视频上传与播放 WebSocket。
 
-- 管理大屏：`PUBLIC_DASHBOARD_URL/`
-- VHC-001 免口令只读视频：`PUBLIC_DASHBOARD_URL/public/live/VHC-001`
+- 管理大屏：`https://icvseclxy.vip.cpolar.cn/`
+- 视频上传与播放：`wss://icvsecvideo.vip.cpolar.cn`
+- 免口令只读视频页面：`https://icvseclxy.vip.cpolar.cn/public/live/VHC-001`
+
+网页先从数据域领取 60 秒有效的视频连接凭证，再连接视频域播放。
 
 ## Jetson：启动统一边缘端
 
@@ -71,54 +72,20 @@ python3 start_edge.py
 
 Jetson 不启动 `run_cloud.py`，也不在 Jetson 打开 Web 页面；Jetson 只需手动运行 `start_edge.py`。它会统一拉起并监管 `WiFi_Module.py`、`bluetooth_edge_agent.py`、`body_edge_agent.py`、GPS 和两路摄像头上传进程，不需要再单独启动这些子进程。
 
-### 摄像头不可达时指定车辆
+### 单车双摄像头
 
-`start_edge.py` 会通过可达的摄像头自动判断当前 Jetson 对应的车辆：
-
-- 摄像头 `192.168.4.88` 对应 `VHC-001`；
-- 摄像头 `192.168.4.89` 对应 `VHC-002`。
-
-如果两路摄像头都不可达，程序无法自动确定车辆，会提示
-`Cannot determine vehicle_id` 并停止启动。确认 Jetson 所属车辆后，可通过
-`EDGE_VEHICLE_ID` 显式指定。例如，指定为 `VHC-001`：
-
-```bash
-EDGE_VEHICLE_ID=VHC-001 python3 start_edge.py
-```
-
-指定为 `VHC-002`：
-
-```bash
-EDGE_VEHICLE_ID=VHC-002 python3 start_edge.py
-```
-
-如果摄像头暂时不使用，可同时关闭两路摄像头组件，避免等待 RTSP 探测：
-
-```bash
-EDGE_VEHICLE_ID=VHC-001 \
-CAMERA_1_ENABLED=0 \
-CAMERA_2_ENABLED=0 \
-python3 start_edge.py
-```
-
-也可以先导出环境变量再启动：
-
-```bash
-export EDGE_VEHICLE_ID=VHC-001
-export CAMERA_1_ENABLED=0
-export CAMERA_2_ENABLED=0
-python3 start_edge.py
-```
-
-注意，单独执行 `EDGE_VEHICLE_ID=VHC-001` 但不加 `export`，后续启动的
-Python 进程无法读取该变量。车辆编号必须与实际部署一致，否则车身、WiFi、
-蓝牙和视频数据会上传到错误的车辆记录。
+Jetson 默认车辆编号为 `VHC-001`。摄像头 `camera-001` 使用
+`rtsp://192.168.4.88:8554/main`，`camera-002` 使用
+`rtsp://192.168.4.86:8554/main`。两路视频分别上传并在网页视频区域切换。
+摄像头暂时不可达时，只跳过对应视频上传进程，车身、WiFi、蓝牙和导航仍按同一辆车运行。
+可通过 `CAMERA_1_RTSP_URL`、`CAMERA_2_RTSP_URL` 覆盖地址，
+或通过 `CAMERA_1_ENABLED=0`、`CAMERA_2_ENABLED=0` 单独关闭。
 
 `start_edge.py` 集中配置的默认云端地址为：
 
 ```text
-CLOUD_HTTP_URL=http://6694540c.r26.cpolar.top
-CLOUD_WS_URL=ws://6694540c.r26.cpolar.top
+CLOUD_HTTP_URL=https://icvseclxy.vip.cpolar.cn
+CLOUD_WS_URL=wss://icvsecvideo.vip.cpolar.cn
 VEHICLE_INGEST_TOKEN=vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0
 ```
 
@@ -127,7 +94,7 @@ VEHICLE_INGEST_TOKEN=vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0
 ## 当前数据链路
 
 ```text
-摄像头 1（192.168.4.88）/ 摄像头 2（192.168.4.89）RTSP/H.265
+摄像头 1（192.168.4.88）/ 摄像头 2（192.168.4.86）RTSP/H.265
   → FFmpeg 零转码 fMP4
   → WebSocket 上传
   → 云端短缓冲
@@ -222,8 +189,8 @@ Clean/Build/Debug 烧录；Jetson 需要更新 `body_protocol.py` 与
 | 车身板 | `192.168.4.31` | 车身状态 UDP 7100、控制与对时 UDP 7101 |
 | WiFi 板 | `192.168.4.201` | 向 Jetson UDP 6001 转发充电报文 |
 | 蓝牙板 | `192.168.4.20` | 向 Jetson UDP 5000 转发蓝牙报文 |
-| 摄像头 1 | `192.168.4.88` | VHC-001 RTSP 视频流 |
-| 摄像头 2 | `192.168.4.89` | VHC-002 RTSP 视频流 |
+| 摄像头 1 | `192.168.4.88` | camera-001 RTSP 视频流 |
+| 摄像头 2 | `192.168.4.86` | camera-002 RTSP 视频流 |
 
 WiFi 链路中的 `192.168.3.x` 仅用于 BMS 报文产生端与 ESP32 热点之间的无线连接。Jetson 收到有线侧 UDP 报文后，再通过可访问电脑 A 或互联网的网络接口上传到云端。
 
@@ -233,10 +200,10 @@ WiFi 链路中的 `192.168.3.x` 仅用于 BMS 报文产生端与 ESP32 热点之
 - `GET /readyz`：服务就绪状态。
 - `GET /api/vehicles`：车辆列表。
 - `GET /api/vehicles/{vehicle_id}/metrics`：车辆指标与导航数据。
-- `WS /ws/ingest-fmp4/{vehicle_id}`：Jetson fMP4 上传入口。
-- `WS /ws/live-fmp4/{vehicle_id}`：鉴权浏览器视频入口。
+- `WS /ws/ingest-fmp4/{vehicle_id}?camera_id=camera-001|camera-002`：Jetson fMP4 上传入口。
+- `WS /ws/live-fmp4/{vehicle_id}?camera_id=camera-001|camera-002`：鉴权浏览器视频入口。
 - `WS /ws/public/live-fmp4/VHC-001`：VHC-001 公开只读视频入口。
-- `WS /ws/metrics/{vehicle_id}`：网页指标入口。
+- `WS /ws/metrics/{vehicle_id}?camera_id=camera-001|camera-002`：网页指标入口。
 - `POST /api/vehicles/{vehicle_id}/bluetooth`：BLE 遥测接收接口。
 - `POST /api/vehicles/{vehicle_id}/bluetooth/timing`：已停用，发送端不通过 HTTP 直传时间。
 - `POST /api/vehicles/{vehicle_id}/bluetooth/control`：网页提交蓝牙发送启停命令。
@@ -297,7 +264,7 @@ Jetson WiFi（例：192.168.2.207）
   → 浏览器页面
 ```
 
-Jetson 必须同时具备两条网络：`eno1` 固定为 `192.168.4.100/24`，用于接收板端 UDP 和摄像头 RTSP；另一条可联网接口用于把数据上传给电脑 A。Jetson 必须能访问电脑 A 的 `8001` 端口。
+Jetson 必须同时具备两条网络：`eno1` 固定为 `192.168.4.100/24`，用于接收板端 UDP 和摄像头 RTSP；另一条可联网接口用于把数据上传给电脑 A。局域网直连时，Jetson 需要访问电脑 A 的 `8001`（数据）和 `8002`（视频）端口；公网方式访问上面两条 cpolar 隧道。
 
 ### 启动顺序
 
@@ -307,10 +274,10 @@ Jetson 必须同时具备两条网络：`eno1` 固定为 `192.168.4.100/24`，�
    python run_cloud.py
    ```
 
-   后端默认监听 `0.0.0.0:8001`。浏览器可打开 `http://127.0.0.1:8001`。若 Jetson 通过 WiFi 上传，Windows 防火墙需要允许 Jetson 访问 TCP 8001，例如：
+   后端默认监听 `0.0.0.0:8001`（数据）和 `0.0.0.0:8002`（视频）。浏览器可打开 `http://127.0.0.1:8001`。若 Jetson 通过局域网直连，需要允许它访问 TCP 8001 和 8002，例如：
 
    ```powershell
-   New-NetFirewallRule -DisplayName "Jetson WiFi Forward 8001" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8001 -RemoteAddress 192.168.2.207
+   New-NetFirewallRule -DisplayName "Jetson Cloud 8001-8002" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8001,8002 -RemoteAddress 192.168.2.207
    ```
 
 2. **Jetson：启动统一边缘端。** 确认 `eno1` 已配置为 `192.168.4.100/24`，然后只运行 `start_edge.py`。映射域名、WebSocket 地址和上传 Token 已写入源码，不需要在启动命令前设置 `CLOUD_HTTP_URL` 或其他环境变量。程序会先 Ping 两路摄像头、车身板、WiFi 板和蓝牙板并打印结果，随后自动启动 `WiFi_Module.py` 等所有子进程：
@@ -330,39 +297,14 @@ Jetson 必须同时具备两条网络：`eno1` 固定为 `192.168.4.100/24`，�
 
    程序会先检查热点 `192.168.3.1`，倒数 3 秒后开始发送。每秒一条充电报文；每轮 120 秒，随机插入 1～3 条 SOC 突变报文用于 IDS 演示。`Ctrl+C` 可停止。
 
-#### 使用 cpolar 公网映射（可选）
+#### 使用 cpolar 公网映射
 
-电脑 A 已将本地 `8001` 端口通过 cpolar 映射到公网；Jetson 使用 `start_edge.py` 源码中的默认域名上传视频、GPS、车身、蓝牙和 WiFi 数据，不要求 Jetson 与电脑 A 位于同一局域网。
+- 数据：`https://icvseclxy.vip.cpolar.cn` → 电脑 A `127.0.0.1:8001`；
+- 视频：`wss://icvsecvideo.vip.cpolar.cn` → 电脑 A `127.0.0.1:8002`。
 
-当前公网域名为：
-
-```text
-3f7b7aec.r7.nas.cpolar.cn
-```
-
-公网和本地服务的对应关系为：
-
-```text
-http://3f7b7aec.r7.nas.cpolar.cn
-  → cpolar
-  → 电脑 A 的 http://127.0.0.1:8001
-```
-
-Jetson 上的不同上传协议使用同一个公网域名，但 URL 协议不同：
-
-```text
-视频及 GPS 遥测：ws://3f7b7aec.r7.nas.cpolar.cn
-车身、蓝牙和 WiFi 报文上传：http://3f7b7aec.r7.nas.cpolar.cn
-```
-
-`jetson_edge/start_edge.py` 已内置以上两个地址。直接运行它会同时监管车身、蓝牙、WiFi、GPS 和两路视频上传进程：
-
-```bash
-cd jetson_edge
-python3 start_edge.py
-```
-
-公网方式下，Jetson 的联网接口只需要能够访问互联网；Jetson `eno1` 仍固定为 `192.168.4.100/24`，并与板端设备、摄像头保持在可互通的 `192.168.4.x` 网络中。公网映射只替代“Jetson → 电脑 A TCP 8001”这一段，不改变板端到 Jetson 的 UDP 链路。
+Jetson 的车身、蓝牙、WiFi 和导航经数据域上传，两路摄像头经视频域上传。
+浏览器在数据域打开管理页面，播放连接走视频域。两条隧道必须同时在线。
+Jetson `eno1` 仍固定为 `192.168.4.100/24`，与板端和摄像头互通。
 
 ### 排查顺序
 

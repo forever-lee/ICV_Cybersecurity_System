@@ -1,6 +1,8 @@
 """PyCharm 直接运行：启动云端服务与监控网页。"""
 
 import os
+import socket
+from contextlib import ExitStack
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +14,7 @@ ASSET_DIR = BASE_DIR / "icv-assets"
 # ======================== 可修改配置 ========================
 HOST = "0.0.0.0"
 PORT = 8001
+VIDEO_PORT = 8002
 # ================= 智能座舱服务器资源 =================
 COCKPIT_VIDEO_DIR = str(ASSET_DIR / "videos")
 COCKPIT_EXPECTED_IMAGE_DIR = str(ASSET_DIR / "expected")
@@ -24,6 +27,7 @@ CAN_FLOW_MAX_REPLAY_FRAMES = 6000
 # ====================================================
 # cpolar 公网监控页面。随机域名在 cpolar 重启后可能变化。
 PUBLIC_DASHBOARD_URL = "https://icvseclxy.vip.cpolar.cn"
+VIDEO_PUBLIC_WS_URL = "wss://icvsecvideo.vip.cpolar.cn"
 
 # WebScan 平台公网地址。测试工具页面通过后端 /webscan 入口内嵌该服务。
 WEBSCAN_PUBLIC_URL = os.getenv(
@@ -68,6 +72,11 @@ AMAP_SERVICE_HOST = os.getenv("AMAP_SERVICE_HOST", "")
 # server.py 在导入时读取这些配置，因此必须先设置环境变量。
 os.environ["VEHICLE_INGEST_TOKEN"] = INGEST_TOKEN
 os.environ["DASHBOARD_ACCESS_TOKEN"] = DASHBOARD_ACCESS_TOKEN
+os.environ["DATA_PUBLIC_HOST"] = "icvseclxy.vip.cpolar.cn"
+os.environ["VIDEO_PUBLIC_HOST"] = "icvsecvideo.vip.cpolar.cn"
+os.environ["VIDEO_PUBLIC_WS_URL"] = VIDEO_PUBLIC_WS_URL
+os.environ["DATA_LOCAL_PORT"] = str(PORT)
+os.environ["VIDEO_LOCAL_PORT"] = str(VIDEO_PORT)
 os.environ["COCKPIT_VIDEO_DIR"] = COCKPIT_VIDEO_DIR
 os.environ["COCKPIT_EXPECTED_IMAGE_DIR"] = COCKPIT_EXPECTED_IMAGE_DIR
 
@@ -112,21 +121,30 @@ if __name__ == "__main__":
     print("V-SHIELD 智能网联汽车攻防平台正在启动")
     print("本机访问：http://127.0.0.1:{}".format(PORT))
     print("局域网访问：http://本机IP:{}".format(PORT))
-    print("公网访问：{}".format(PUBLIC_DASHBOARD_URL))
+    print("公网数据与网页：{}".format(PUBLIC_DASHBOARD_URL))
+    print("公网视频：{} -> 本机 {}".format(VIDEO_PUBLIC_WS_URL, VIDEO_PORT))
     print("公网访问口令：{}".format(DASHBOARD_ACCESS_TOKEN))
     print("CANoe按需启动：网页攻击按钮（配置：{}）".format(CANOE_CONFIG_PATH))
     print("请保持此窗口运行；视频与定位由 Jetson 边缘端上传")
     print("=" * 64)
     try:
-        uvicorn.run(
-            "server:app",
-            host=HOST,
-            port=PORT,
-            reload=False,
-            log_level="info",
-            ws_ping_interval=30.0,
-            ws_ping_timeout=90.0,
-        )
+        # One Uvicorn process serves both ports, so video and telemetry share
+        # the same in-memory vehicle registry and short-lived video tickets.
+        with ExitStack() as listeners:
+            sockets = [
+                listeners.enter_context(socket.create_server((HOST, port), backlog=2048))
+                for port in (PORT, VIDEO_PORT)
+            ]
+            config = uvicorn.Config(
+                "server:app",
+                host=HOST,
+                port=PORT,
+                reload=False,
+                log_level="info",
+                ws_ping_interval=30.0,
+                ws_ping_timeout=90.0,
+            )
+            uvicorn.Server(config).run(sockets=sockets)
     finally:
         if tx_viewer is not None and tx_viewer.poll() is None:
             tx_viewer.terminate()

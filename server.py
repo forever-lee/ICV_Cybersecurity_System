@@ -14,11 +14,13 @@ import os
 import random
 import re
 import secrets
+import socket
 import subprocess
 import sys
 import threading
 import time
 from collections import deque
+from contextlib import ExitStack
 from pathlib import Path
 from urllib.parse import quote, unquote
 
@@ -40,6 +42,8 @@ from stream_protocol import (
 )
 from wifi_ids import detect_wifi_intrusion, parse_charging_packet, detect_wifi_rate
 from wifi_control import WifiControl
+from tunnel_ports import DATA_LOCAL_PORT, VIDEO_LOCAL_PORT, tunnel_route_allowed
+from video_ticket import issue_video_ticket, verify_video_ticket
 from jetson_edge.bluetooth_control_protocol import parse_ack as parse_bluetooth_device_ack, parse_message_ack as parse_bluetooth_message_ack, MAX_MESSAGE_BYTES
 from body_blf_monitor import MAX_UPLOAD_BYTES, summarize_blf, vector_monitor, edge_monitor_for
 from can_log_service import (
@@ -64,6 +68,10 @@ COCKPIT_VIDEO_EXTENSIONS = {".mp4", ".m4v", ".webm", ".mov"}
 COCKPIT_EXPECTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 INGEST_TOKEN = os.getenv("VEHICLE_INGEST_TOKEN", "change-me-in-production")
 DASHBOARD_ACCESS_TOKEN = os.getenv("DASHBOARD_ACCESS_TOKEN", "")
+DATA_PUBLIC_HOST = os.getenv("DATA_PUBLIC_HOST", "icvseclxy.vip.cpolar.cn").lower()
+VIDEO_PUBLIC_HOST = os.getenv("VIDEO_PUBLIC_HOST", "icvsecvideo.vip.cpolar.cn").lower()
+VIDEO_PUBLIC_WS_URL = os.getenv("VIDEO_PUBLIC_WS_URL", "wss://icvsecvideo.vip.cpolar.cn").rstrip("/")
+VIDEO_TICKET_SECRET = secrets.token_bytes(32)
 OFFLINE_AFTER_SECONDS = float(os.getenv("OFFLINE_AFTER_SECONDS", "4"))
 MAX_FRAME_BYTES = int(os.getenv("MAX_FRAME_BYTES", str(4 * 1024 * 1024)))
 BLUETOOTH_OFFLINE_AFTER_SECONDS = float(os.getenv("BLUETOOTH_OFFLINE_AFTER_SECONDS", "10"))
@@ -611,6 +619,17 @@ class VehicleState:
 class Registry:
     def __init__(self):
         self.vehicles = {}
+        self.camera_streams = {}
+
+    def get_camera(self, vehicle_id, camera_id="camera-001"):
+        vehicle_id = normalize_vehicle_id(vehicle_id)
+        camera_id = normalize_camera_id(camera_id)
+        if camera_id == "camera-001":
+            return self.get(vehicle_id)
+        key = (vehicle_id, camera_id)
+        if key not in self.camera_streams:
+            self.camera_streams[key] = VehicleState(vehicle_id)
+        return self.camera_streams[key]
 
     def get(self, vehicle_id):
         vehicle_id = normalize_vehicle_id(vehicle_id)
@@ -624,6 +643,40 @@ def normalize_vehicle_id(value):
     if not cleaned:
         raise HTTPException(status_code=400, detail="invalid vehicle id")
     return cleaned
+
+
+def normalize_camera_id(value):
+    if value not in {"camera-001", "camera-002"}:
+        raise HTTPException(status_code=400, detail="invalid camera id")
+    return value
+
+
+def camera_metrics_snapshot(vehicle_id, camera_id, include_navigation_history=False):
+    vehicle = registry.get(vehicle_id)
+    data = vehicle.snapshot(include_navigation_history)
+    if camera_id == "camera-001":
+        data["camera_id"] = camera_id
+        return data
+    camera = registry.get_camera(vehicle_id, camera_id)
+    for key in data["cockpit_stream"]:
+        if key != "vehicle_id":
+            data.pop(key, None)
+    video = camera.cockpit_stream_snapshot("online" if camera.online() else "offline")
+    data.update(video)
+    data.update({key: camera.metrics[key] for key in video if key in camera.metrics})
+    data["cockpit_stream"] = video
+    data["camera_id"] = camera_id
+    return data
+
+
+def create_video_ticket(vehicle_id, camera_id):
+    vehicle_id = normalize_vehicle_id(vehicle_id)
+    camera_id = normalize_camera_id(camera_id)
+    return issue_video_ticket(VIDEO_TICKET_SECRET, vehicle_id, camera_id)
+
+
+def valid_video_ticket(ticket, vehicle_id, camera_id):
+    return verify_video_ticket(VIDEO_TICKET_SECRET, ticket, vehicle_id, camera_id)
 
 
 def bearer_token(headers):
@@ -1402,6 +1455,27 @@ def login_page():
 
 registry = Registry()
 app = FastAPI(title="V-SHIELD Vehicle Cybersecurity Platform", version="2.0.0")
+
+class TunnelRouteGate:
+    """Apply the same host/path policy to HTTP and WebSocket requests."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in {"http", "websocket"}:
+            return await self.app(scope, receive, send)
+        local_port = (scope.get("server") or (None, None))[1]
+        if not tunnel_route_allowed(local_port, scope.get("path", "")):
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 4403})
+            else:
+                response = JSONResponse({"detail": "route unavailable on this tunnel"}, status_code=404)
+                await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
@@ -1522,6 +1596,10 @@ async def security_headers(request: Request, call_next):
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+# Added after the HTTP security middleware so port filtering runs first.
+app.add_middleware(TunnelRouteGate)
 
 
 @app.get("/")
@@ -1671,6 +1749,17 @@ async def map_config():
         "key": AMAP_JS_KEY,
         "security_js_code": AMAP_SECURITY_JS_CODE if not AMAP_SERVICE_HOST else "",
         "service_host": AMAP_SERVICE_HOST,
+    }
+
+
+@app.get("/api/video-ticket")
+async def video_ticket(vehicle_id: str = "VHC-001", camera_id: str = "camera-001"):
+    vehicle_id = normalize_vehicle_id(vehicle_id)
+    camera_id = normalize_camera_id(camera_id)
+    return {
+        "ticket": create_video_ticket(vehicle_id, camera_id),
+        "ws_base": VIDEO_PUBLIC_WS_URL,
+        "expires_in_seconds": 60,
     }
 
 
@@ -2885,7 +2974,12 @@ async def ingest_fmp4(websocket: WebSocket, vehicle_id: str):
         await websocket.close(code=4401, reason="invalid ingest token")
         return
 
-    state = registry.get(vehicle_id)
+    try:
+        camera_id = normalize_camera_id(websocket.query_params.get("camera_id", "camera-001"))
+    except HTTPException:
+        await websocket.close(code=4400, reason="invalid camera id")
+        return
+    state = registry.get_camera(vehicle_id, camera_id)
     await websocket.accept()
     previous = state.fmp4_ingest_websocket
     if previous is not None and previous.client_state == WebSocketState.CONNECTED:
@@ -3191,7 +3285,12 @@ async def stop_disconnect_watcher(task):
 
 async def relay_fmp4(websocket: WebSocket, vehicle_id: str):
     """Relay compressed fMP4 without decoding or re-encoding it in the cloud."""
-    state = registry.get(vehicle_id)
+    try:
+        camera_id = normalize_camera_id(websocket.query_params.get("camera_id", "camera-001"))
+    except HTTPException:
+        await websocket.close(code=4400, reason="invalid camera id")
+        return
+    state = registry.get_camera(vehicle_id, camera_id)
     await websocket.accept()
     state.viewer_count += 1
     disconnect_task = asyncio.create_task(wait_for_viewer_disconnect(websocket))
@@ -3249,10 +3348,12 @@ async def relay_fmp4(websocket: WebSocket, vehicle_id: str):
 
 @app.websocket("/ws/live-fmp4/{vehicle_id}")
 async def live_fmp4(websocket: WebSocket, vehicle_id: str):
-    if DASHBOARD_ACCESS_TOKEN and not token_matches(
-        websocket.cookies.get("vcl_access", ""), DASHBOARD_ACCESS_TOKEN
+    camera_id = websocket.query_params.get("camera_id", "camera-001")
+    if DASHBOARD_ACCESS_TOKEN and not (
+        token_matches(websocket.cookies.get("vcl_access", ""), DASHBOARD_ACCESS_TOKEN)
+        or valid_video_ticket(websocket.query_params.get("ticket", ""), vehicle_id, camera_id)
     ):
-        await websocket.close(code=4401, reason="dashboard authentication required")
+        await websocket.close(code=4401, reason="video ticket required")
         return
     await relay_fmp4(websocket, vehicle_id)
 
@@ -3265,10 +3366,12 @@ async def public_vhc001_fmp4(websocket: WebSocket):
 
 @app.websocket("/ws/live/{vehicle_id}")
 async def live(websocket: WebSocket, vehicle_id: str):
-    if DASHBOARD_ACCESS_TOKEN and not token_matches(
-        websocket.cookies.get("vcl_access", ""), DASHBOARD_ACCESS_TOKEN
+    camera_id = websocket.query_params.get("camera_id", "camera-001")
+    if DASHBOARD_ACCESS_TOKEN and not (
+        token_matches(websocket.cookies.get("vcl_access", ""), DASHBOARD_ACCESS_TOKEN)
+        or valid_video_ticket(websocket.query_params.get("ticket", ""), vehicle_id, camera_id)
     ):
-        await websocket.close(code=4401, reason="dashboard authentication required")
+        await websocket.close(code=4401, reason="video ticket required")
         return
     state = registry.get(vehicle_id)
     await websocket.accept()
@@ -3327,6 +3430,11 @@ async def metrics_socket(websocket: WebSocket, vehicle_id: str):
     ):
         await websocket.close(code=4401, reason="dashboard authentication required")
         return
+    try:
+        camera_id = normalize_camera_id(websocket.query_params.get("camera_id", "camera-001"))
+    except HTTPException:
+        await websocket.close(code=4400, reason="invalid camera id")
+        return
     state = registry.get(vehicle_id)
     await websocket.accept()
     disconnect_task = asyncio.create_task(wait_for_viewer_disconnect(websocket))
@@ -3337,7 +3445,9 @@ async def metrics_socket(websocket: WebSocket, vehicle_id: str):
             if state.navigation_session_id != sent_navigation_session_id:
                 include_navigation_history = True
             await asyncio.wait_for(
-                websocket.send_json(state.snapshot(include_navigation_history)),
+                websocket.send_json(camera_metrics_snapshot(
+                    vehicle_id, camera_id, include_navigation_history
+                )),
                 timeout=5.0,
             )
             sent_navigation_session_id = state.navigation_session_id
@@ -3350,17 +3460,22 @@ async def metrics_socket(websocket: WebSocket, vehicle_id: str):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Vehicle video cloud relay")
+    parser = argparse.ArgumentParser(description="Vehicle video and data cloud relay")
     parser.add_argument("--host", default=os.getenv("CLOUD_HOST", "0.0.0.0"))
-    parser.add_argument("--port", type=int, default=int(os.getenv("CLOUD_PORT", "8000")))
-    parser.add_argument("--reload", action="store_true")
     args = parser.parse_args()
+    if DATA_LOCAL_PORT == VIDEO_LOCAL_PORT:
+        parser.error("data and video ports must differ")
     if INGEST_TOKEN == "change-me-in-production":
         LOGGER.warning("using_default_ingest_token set VEHICLE_INGEST_TOKEN before deployment")
     import uvicorn
 
-    uvicorn.run("server:app", host=args.host, port=args.port, reload=args.reload)
-
+    with ExitStack() as listeners:
+        sockets = [
+            listeners.enter_context(socket.create_server((args.host, port), backlog=2048))
+            for port in (DATA_LOCAL_PORT, VIDEO_LOCAL_PORT)
+        ]
+        config = uvicorn.Config(app, host=args.host, port=DATA_LOCAL_PORT)
+        uvicorn.Server(config).run(sockets=sockets)
 
 if __name__ == "__main__":
     main()

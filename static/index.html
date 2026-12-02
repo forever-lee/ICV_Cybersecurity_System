@@ -53,7 +53,7 @@
           <button class="mobile-menu" id="mobileMenu" aria-label="打开导航">☰</button>
           <div class="breadcrumb"><span>安全运营中心</span><i>/</i><strong id="currentViewName">全局安全态势</strong></div>
           <div class="top-actions">
-            <div class="vehicle-picker"><span>目标车辆</span><select id="vehicleSelect" aria-label="选择车辆"><option value="VHC-001">VHC-001</option></select></div>
+            <div class="vehicle-picker" style="display:none" aria-hidden="true"><span>目标车辆</span><select id="vehicleSelect" aria-label="选择车辆"><option value="VHC-001">VHC-001</option></select></div>
             <div class="top-clock"><strong id="clock">--:--:--</strong><span id="date">----/--/--</span></div>
             <div class="connection-pill offline" id="connectionPill"><span class="pulse-dot"></span><span id="connectionText">等待车端</span></div>
           </div>
@@ -226,7 +226,7 @@
             <div class="adas-split" id="adasSplit" data-focus="">
               <div class="split-column" data-split-pane="video">
                 <article class="panel split-main video-panel">
-                  <div class="video-head"><div class="camera-title"><span class="camera-indicator"></span><div><strong>前视主摄像头 · CAM-FRONT-01</strong><small id="streamProfile">等待视频参数</small></div></div><div class="video-actions"><button id="snapshotButton">保存画面</button><button id="fullscreenButton">全屏查看</button></div></div>
+                  <div class="video-head"><div class="camera-title"><span class="camera-indicator"></span><div><strong>实时摄像头 · <span id="cameraTitle">camera-001</span></strong><small id="streamProfile">等待视频参数</small></div></div><div class="video-actions"><label for="cameraSelect">摄像头</label><select id="cameraSelect" aria-label="选择摄像头"><option value="camera-001">camera-001</option><option value="camera-002">camera-002</option></select><button id="snapshotButton">保存画面</button><button id="fullscreenButton">全屏查看</button></div></div>
                   <div class="video-stage split-stage" id="videoStage"><canvas id="videoCanvas" aria-label="车辆实时视频"></canvas><div class="scan-line"></div><div class="video-placeholder" id="videoPlaceholder"><div class="signal-symbol"><span></span><span></span><span></span></div><strong>等待 Jetson 视频流</strong><p>边缘端连接云端后，H.265/fMP4 画面将在此自动出现</p></div><div class="video-overlay top-left"><span class="live-tag"><i></i> LIVE</span><span id="sequenceTag">SEQ —</span></div><div class="video-overlay bottom-left"><span id="overlayVehicle">VHC-001</span><span id="overlayTimestamp">--:--:--.---</span></div><div class="video-overlay bottom-right"><span id="overlayTransport">WEBSOCKET / FMP4</span></div></div>
                   <div class="split-hint">双击放大</div>
                 </article>

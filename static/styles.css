@@ -745,3 +745,7 @@ body { font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; t
   .adas-split[data-focus="map"] .split-main .split-stage,
   .adas-split[data-focus="video"] .split-main .split-stage { height: 60vh; }
 }
+
+.video-actions { align-items: center; }
+.video-actions label { color: #9cb1c0; font-size: 11px; }
+.video-actions select { height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; background: #101e2a; color: #d5e8f2; font-size: 11px; }

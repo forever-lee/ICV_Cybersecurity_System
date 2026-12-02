@@ -869,8 +869,9 @@ async def upload_loop(shared, args):
     reconnect_delay = 1.0
     reconnects = 0
     while not shared.stop.is_set():
-        url = "{}/ws/ingest-fmp4/{}?token={}".format(
-            args.cloud.rstrip("/"), quote(args.vehicle_id, safe=""), quote(args.token, safe="")
+        url = "{}/ws/ingest-fmp4/{}?token={}&camera_id={}".format(
+            args.cloud.rstrip("/"), quote(args.vehicle_id, safe=""),
+            quote(args.token, safe=""), quote(args.camera_id, safe="")
         )
         try:
             async with open_cloud_websocket(url, args) as socket:
@@ -963,6 +964,7 @@ def parse_args():
     parser.add_argument("--source", default=os.getenv("RTSP_URL", "rtsp://192.168.4.88:8554/main"))
     parser.add_argument("--cloud", default=os.getenv("CLOUD_WS_URL", "ws://127.0.0.1:8000"))
     parser.add_argument("--vehicle-id", default=os.getenv("VEHICLE_ID", "VHC-001"))
+    parser.add_argument("--camera-id", default=os.getenv("CAMERA_ID", "camera-001"))
     parser.add_argument("--token", default=os.getenv("VEHICLE_INGEST_TOKEN", "change-me-in-production"))
     parser.add_argument("--navigation-file", default=os.getenv("VEHICLE_NAVIGATION_FILE", ""))
     parser.add_argument("--ffmpeg", default=os.getenv("FFMPEG_PATH", "ffmpeg"))

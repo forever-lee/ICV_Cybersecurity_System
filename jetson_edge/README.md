@@ -12,7 +12,7 @@
 
 ## 文件
 
-- `start_edge.py`：唯一推荐入口，同时监管车身域、蓝牙域、WiFi、GPS、VHC-001 和 VHC-002。
+- `start_edge.py`：唯一推荐入口，同时监管车身域、蓝牙域、WiFi、GPS、camera-001 和 camera-002。
 - `body_edge_agent.py`：接收 S32K344 UDP/串口数据、对时、控制和云端上传。
 - `body_protocol.py`：车身域二进制协议编解码。
 - `WiFi_Module.py`：WiFi 充电遥测接收和云端转发。
@@ -36,8 +36,8 @@
 | 车身板 | `192.168.4.31` | UDP 7100；控制/对时 UDP 7101 |
 | WiFi 板 | `192.168.4.201` | 向 Jetson UDP 6001 转发报文 |
 | 蓝牙板 | `192.168.4.20` | 向 Jetson UDP 5000 转发报文 |
-| 摄像头 1 / VHC-001 | `192.168.4.88` | `rtsp://192.168.4.88:8554/main` |
-| 摄像头 2 / VHC-002 | `192.168.4.89` | `rtsp://192.168.4.89:8554/main` |
+| 摄像头 1 / camera-001 | `192.168.4.88` | `rtsp://192.168.4.88:8554/main` |
+| 摄像头 2 / camera-002 | `192.168.4.86` | `rtsp://192.168.4.86:8554/main` |
 
 GPS 默认使用 `/dev/ttyTHS1`，波特率 `38400`。两路摄像头共享同一块 Jetson 的 GPS 数据。
 
@@ -85,8 +85,8 @@ nohup python3 start_edge.py > edge_supervisor.log 2>&1 &
 正常启动不需要设置任何环境变量，直接运行 `python3 start_edge.py`。云端地址和上传 Token 统一在 `start_edge.py` 顶部配置，当前源码默认值为：
 
 ```text
-CLOUD_HTTP_URL=http://3f7b7aec.r7.nas.cpolar.cn
-CLOUD_WS_URL=ws://3f7b7aec.r7.nas.cpolar.cn
+CLOUD_HTTP_URL=https://icvseclxy.vip.cpolar.cn
+CLOUD_WS_URL=wss://icvsecvideo.vip.cpolar.cn
 VEHICLE_INGEST_TOKEN=vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0
 ```
 
@@ -95,7 +95,7 @@ VEHICLE_INGEST_TOKEN=vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0
 板端与摄像头地址的源码默认值位于 `start_edge.py` 的 `device_ping_targets()` 和 `build_components()`：
 
 - `CAMERA_1_RTSP_URL` 默认指向 `rtsp://192.168.4.88:8554/main`；
-- `CAMERA_2_RTSP_URL` 默认指向 `rtsp://192.168.4.89:8554/main`；
+- `CAMERA_2_RTSP_URL` 默认指向 `rtsp://192.168.4.86:8554/main`；
 - `BODY_BOARD_HOST` 默认为 `192.168.4.31`；
 - 启动/停止发送采用 K3 真实确认闭环：默认每 `2` 秒重发一次、最多 `3` 次、`10` 秒超时。可用 `BODY_CONTROL_RETRY_INTERVAL`、`BODY_CONTROL_MAX_ATTEMPTS`、`BODY_CONTROL_TIMEOUT` 覆盖；
 - `WIFI_DEVICE_HOST` 默认为 `192.168.4.201`；
@@ -168,29 +168,19 @@ Jetson 蓝牙代理会独立使用云端 `/healthz` 测量两机时钟偏差，�
 设置 `BODY_ENABLED=0`、`BLUETOOTH_ENABLED=0`、`WIFI_ENABLED=0`、`GPS_ENABLED=0`、
 `CAMERA_1_ENABLED=0` 或 `CAMERA_2_ENABLED=0` 可单独关闭组件。
 
-## 摄像头自动选择
+## 单车双摄像头
 
-`start_edge.py` 在创建视频上传进程前会探测摄像头 RTSP TCP 端口。默认最多
-探测 5 次，只启动 RTSP 端点可达的摄像头；不可达摄像头不会建立云端 WebSocket，
-避免部署在不同交换机上的两块 Jetson 争抢同一个车辆视频连接。探测结果同时决定
-整台 Jetson 的 `vehicle_id`：
+`start_edge.py` 默认使用一辆车 `VHC-001` 和两路摄像头：
 
-- 摄像头 `192.168.4.88` → `VHC-001`；
-- 摄像头 `192.168.4.89` → `VHC-002`。
+- `camera-001`：`rtsp://192.168.4.88:8554/main`；
+- `camera-002`：`rtsp://192.168.4.86:8554/main`。
 
-选出的 `vehicle_id` 会统一传给车身域、WiFi、蓝牙和对应的视频上传进程，避免同一套
-系统的视频属于 `VHC-002`、其他域却误传给 `VHC-001`。GNSS 融合坐标由所选视频
-进程携带，因此也归属于同一车辆。可用以下变量调整：
+启动时最多探测 5 次 RTSP TCP 端口，只为可达摄像头启动上传进程。
+两路视频按摄像头编号分别保存在云端，网页视频区域可选择观看。
+车身、WiFi、蓝牙和导航均使用同一个车辆编号；摄像头不可达不影响这些组件。
+可用 `CAMERA_1_RTSP_URL` 和 `CAMERA_2_RTSP_URL` 覆盖 RTSP 地址，
+用 `CAMERA_1_ENABLED=0` 或 `CAMERA_2_ENABLED=0` 关闭单路摄像头。
 
-- `CAMERA_DISCOVERY_ATTEMPTS`：探测次数，默认 `5`；
-- `CAMERA_RTSP_PROBE_TIMEOUT_SECONDS`：单次 TCP 超时，默认 `1` 秒；
-- `CAMERA_DISCOVERY_INTERVAL_SECONDS`：全部失败后的重试间隔，默认 `1` 秒。
-
-如果两路摄像头都可达，或者全部不可达，程序无法唯一判断当前 Jetson 属于哪套系统，
-因此会停止启动，防止数据串车。此时应先检查摄像头网络；确需无摄像头运行时，可设置
-`EDGE_VEHICLE_ID=VHC-001` 或 `EDGE_VEHICLE_ID=VHC-002` 明确指定。原有
-`BODY_VEHICLE_ID`、`WIFI_VEHICLE_ID`、`BLUETOOTH_VEHICLE_ID` 仍可单独覆盖，
-但正常的两套系统部署不应设置这些覆盖变量。
 
 ## 已排除的旧文件
 

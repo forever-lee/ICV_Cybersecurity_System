@@ -25,9 +25,26 @@ def test_supervisor_uses_central_cloud_defaults(monkeypatch):
         assert component.environment["EDGE_SESSION_ID"]
         assert int(component.environment["EDGE_SESSION_STARTED_AT_MS"]) > 0
 
-    assert start_edge.DEFAULT_CLOUD_HTTP_URL == "https://7b58892c.r7.nas.cpolar.cn"
-    assert start_edge.DEFAULT_CLOUD_WS_URL == "wss://7b58892c.r7.nas.cpolar.cn"
+    assert start_edge.DEFAULT_CLOUD_HTTP_URL == "https://icvseclxy.vip.cpolar.cn"
+    assert start_edge.DEFAULT_CLOUD_WS_URL == "wss://icvsecvideo.vip.cpolar.cn"
 
+
+def test_http_override_does_not_move_video_to_data_tunnel(monkeypatch):
+    monkeypatch.setenv("CLOUD_HTTP_URL", "https://other-data.example")
+    monkeypatch.delenv("CLOUD_WS_URL", raising=False)
+    http_url, ws_url, _token = start_edge.required_environment()
+    assert http_url == "https://other-data.example"
+    assert ws_url == start_edge.DEFAULT_CLOUD_WS_URL
+
+
+def test_wifi_receiver_binds_only_its_network_address(monkeypatch):
+    monkeypatch.setenv("WIFI_ENABLED", "1")
+    monkeypatch.delenv("WIFI_UDP_HOST", raising=False)
+    monkeypatch.setenv("WIFI_JETSON_ADDRESS", "192.168.4.100")
+
+    wifi = next(c for c in start_edge.build_components() if c.name == "wifi")
+    assert wifi.environment["WIFI_UDP_HOST"] == "192.168.4.100"
+    assert wifi.environment["WIFI_UDP_PORT"] == "6001"
 
 def test_supervisor_shares_explicit_edge_session_with_all_components(monkeypatch):
     components = start_edge.build_components("edge-session-test", 1234567890)
@@ -150,9 +167,9 @@ def test_rtsp_endpoint_reachable_uses_url_host_and_port(monkeypatch):
     monkeypatch.setattr(start_edge.socket, "create_connection", fake_create_connection)
 
     assert start_edge.rtsp_endpoint_reachable(
-        "rtsp://192.168.4.89:8554/main", timeout=0.5
+        "rtsp://192.168.4.86:8554/main", timeout=0.5
     ) is True
-    assert calls == [(('192.168.4.89', 8554), 0.5)]
+    assert calls == [(('192.168.4.86', 8554), 0.5)]
 
 
 def test_camera_discovery_selects_only_reachable_camera(monkeypatch, capsys):
@@ -163,7 +180,7 @@ def test_camera_discovery_selects_only_reachable_camera(monkeypatch, capsys):
 
     def fake_probe(url, timeout):
         calls.append((url, timeout))
-        return "192.168.4.89" in url
+        return "192.168.4.86" in url
 
     monkeypatch.setattr(start_edge, "rtsp_endpoint_reachable", fake_probe)
 
@@ -172,37 +189,20 @@ def test_camera_discovery_selects_only_reachable_camera(monkeypatch, capsys):
     assert reachable == {2}
     assert calls == [
         ("rtsp://192.168.4.88:8554/main", 0.25),
-        ("rtsp://192.168.4.89:8554/main", 0.25),
+        ("rtsp://192.168.4.86:8554/main", 0.25),
+        ("rtsp://192.168.4.88:8554/main", 0.25),
     ]
     output = capsys.readouterr().out
     assert "[CAMERA PROBE FAIL]" in output
     assert "[CAMERA PROBE OK]" in output
 
 
-def test_edge_vehicle_id_is_resolved_from_reachable_camera_ip(monkeypatch, capsys):
+def test_both_cameras_use_one_vehicle_id(monkeypatch):
     monkeypatch.delenv("EDGE_VEHICLE_ID", raising=False)
-
-    first_vehicle_id = start_edge.resolve_edge_vehicle_id({1})
-    second_vehicle_id = start_edge.resolve_edge_vehicle_id({2})
-
-    assert first_vehicle_id == "VHC-001"
-    assert second_vehicle_id == "VHC-002"
-    output = capsys.readouterr().out
-    assert "camera_ip=192.168.4.88" in output
-    assert "vehicle_id=VHC-001" in output
-    assert "camera_ip=192.168.4.89" in output
-    assert "vehicle_id=VHC-002" in output
-
-
-def test_edge_vehicle_id_requires_explicit_value_without_camera(monkeypatch):
-    monkeypatch.delenv("EDGE_VEHICLE_ID", raising=False)
-
-    try:
-        start_edge.resolve_edge_vehicle_id(set())
-    except SystemExit as exc:
-        assert "no camera is reachable" in str(exc)
-    else:
-        raise AssertionError("missing camera identity must stop startup")
+    assert start_edge.resolve_edge_vehicle_id({1}) == "VHC-001"
+    assert start_edge.resolve_edge_vehicle_id({2}) == "VHC-001"
+    assert start_edge.resolve_edge_vehicle_id({1, 2}) == "VHC-001"
+    assert start_edge.resolve_edge_vehicle_id(set()) == "VHC-001"
 
 
 def test_edge_vehicle_id_allows_explicit_fallback_without_camera(monkeypatch):
@@ -229,9 +229,10 @@ def test_build_components_starts_only_reachable_camera(monkeypatch):
         reachable_camera_indexes={2},
     )
 
-    assert [component.name for component in components] == ["camera_vhc002"]
-    assert components[0].environment["VEHICLE_ID"] == "VHC-002"
-    assert components[0].environment["RTSP_URL"] == "rtsp://192.168.4.89:8554/main"
+    assert [component.name for component in components] == ["camera-002"]
+    assert components[0].environment["VEHICLE_ID"] == "VHC-001"
+    assert components[0].environment["CAMERA_ID"] == "camera-002"
+    assert components[0].environment["RTSP_URL"] == "rtsp://192.168.4.86:8554/main"
 
 
 def test_camera_identity_is_shared_by_body_wifi_and_bluetooth(monkeypatch):
@@ -247,15 +248,15 @@ def test_camera_identity_is_shared_by_body_wifi_and_bluetooth(monkeypatch):
         "edge-session-test",
         1234567890,
         reachable_camera_indexes={2},
-        edge_vehicle_id="VHC-002",
+        edge_vehicle_id="VHC-001",
     )
 
     by_name = {component.name: component for component in components}
-    assert set(by_name) == {"body", "wifi", "bluetooth", "camera_vhc002"}
+    assert set(by_name) == {"body", "wifi", "bluetooth", "camera-002"}
     assert {
         by_name[name].environment["VEHICLE_ID"]
         for name in by_name
-    } == {"VHC-002"}
+    } == {"VHC-001"}
 
 
 def test_device_connectivity_checks_camera_body_wifi_and_bluetooth(monkeypatch, capsys):
@@ -281,7 +282,7 @@ def test_device_connectivity_checks_camera_body_wifi_and_bluetooth(monkeypatch, 
 
     assert [command[-1] for command in commands] == [
         "192.168.4.88",
-        "192.168.4.89",
+        "192.168.4.86",
         "192.168.4.31",
         "192.168.4.201",
         "192.168.4.20",
@@ -293,3 +294,14 @@ def test_device_connectivity_checks_camera_body_wifi_and_bluetooth(monkeypatch, 
     assert "[PING FAIL]" in output
     assert "可达 4/5" in output
 
+
+def test_both_cameras_start_for_one_vehicle(monkeypatch):
+    for name in ("BODY_ENABLED", "GPS_ENABLED", "WIFI_ENABLED",
+                 "BLUETOOTH_ENABLED", "NAVIGATION_IP_FALLBACK_ENABLED"):
+        monkeypatch.setenv(name, "0")
+    monkeypatch.setenv("CAMERA_1_ENABLED", "1")
+    monkeypatch.setenv("CAMERA_2_ENABLED", "1")
+    components = start_edge.build_components(reachable_camera_indexes={1, 2})
+    assert [component.name for component in components] == ["camera-001", "camera-002"]
+    assert {component.environment["VEHICLE_ID"] for component in components} == {"VHC-001"}
+    assert [component.environment["CAMERA_ID"] for component in components] == ["camera-001", "camera-002"]

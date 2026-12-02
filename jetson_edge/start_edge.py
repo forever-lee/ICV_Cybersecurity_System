@@ -28,8 +28,8 @@ BODY_AGENT_PATH = BASE_DIR / "body_edge_agent.py"
 BLUETOOTH_AGENT_PATH = BASE_DIR / "bluetooth_edge_agent.py"
 RESTART_DELAY_SECONDS = 3
 MAX_LOG_BYTES = 20 * 1024 * 1024
-DEFAULT_CLOUD_HTTP_URL = "https://7b58892c.r7.nas.cpolar.cn"
-DEFAULT_CLOUD_WS_URL = "wss://7b58892c.r7.nas.cpolar.cn"
+DEFAULT_CLOUD_HTTP_URL = "https://icvseclxy.vip.cpolar.cn"
+DEFAULT_CLOUD_WS_URL = "wss://icvsecvideo.vip.cpolar.cn"
 DEFAULT_VEHICLE_INGEST_TOKEN = "vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0"
 
 @dataclass
@@ -131,19 +131,7 @@ def required_environment():
         os.getenv("VEHICLE_INGEST_TOKEN", "").strip()
         or DEFAULT_VEHICLE_INGEST_TOKEN
     )
-    configured_ws_url = os.getenv("CLOUD_WS_URL", "").strip()
-    if configured_ws_url:
-        cloud_ws_url = configured_ws_url.rstrip("/")
-    elif configured_http_url:
-        cloud_ws_url = (
-            ("wss://" + cloud_http_url[8:])
-            if cloud_http_url.startswith("https://")
-            else ("ws://" + cloud_http_url[7:])
-            if cloud_http_url.startswith("http://")
-            else cloud_http_url
-        )
-    else:
-        cloud_ws_url = DEFAULT_CLOUD_WS_URL
+    cloud_ws_url = (os.getenv("CLOUD_WS_URL", "").strip() or DEFAULT_CLOUD_WS_URL).rstrip("/")
     return cloud_http_url, cloud_ws_url, ingest_token
 
 
@@ -190,7 +178,7 @@ def device_ping_targets():
     """Return the vehicle-side devices checked before component startup."""
     camera_urls = (
         os.getenv("CAMERA_1_RTSP_URL", "rtsp://192.168.4.88:8554/main"),
-        os.getenv("CAMERA_2_RTSP_URL", "rtsp://192.168.4.89:8554/main"),
+        os.getenv("CAMERA_2_RTSP_URL", "rtsp://192.168.4.86:8554/main"),
     )
     targets = []
     for index, camera_url in enumerate(camera_urls, start=1):
@@ -250,14 +238,14 @@ def configured_cameras():
     """Return the camera components configured for this edge deployment."""
     return [
         (
-            "camera_vhc001",
-            os.getenv("VEHICLE_1_ID", "VHC-001"),
+            "camera-001",
+            "camera-001",
             os.getenv("CAMERA_1_RTSP_URL", "rtsp://192.168.4.88:8554/main"),
         ),
         (
-            "camera_vhc002",
-            os.getenv("VEHICLE_2_ID", "VHC-002"),
-            os.getenv("CAMERA_2_RTSP_URL", "rtsp://192.168.4.89:8554/main"),
+            "camera-002",
+            "camera-002",
+            os.getenv("CAMERA_2_RTSP_URL", "rtsp://192.168.4.86:8554/main"),
         ),
     ]
 
@@ -287,8 +275,8 @@ def discover_reachable_camera_indexes(cameras=None):
     """Probe enabled cameras and return the one-based indexes that are online."""
     cameras = cameras or configured_cameras()
     enabled_cameras = [
-        (index, name, vehicle_id, rtsp_url)
-        for index, (name, vehicle_id, rtsp_url) in enumerate(cameras, start=1)
+        (index, name, camera_id, rtsp_url)
+        for index, (name, camera_id, rtsp_url) in enumerate(cameras, start=1)
         if enabled("CAMERA_{}_ENABLED".format(index))
     ]
     if not enabled_cameras:
@@ -311,23 +299,23 @@ def discover_reachable_camera_indexes(cameras=None):
 
     reachable = set()
     for attempt in range(1, attempts + 1):
-        for index, _name, vehicle_id, rtsp_url in enabled_cameras:
+        for index, _name, camera_id, rtsp_url in enabled_cameras:
             if index in reachable:
                 continue
             if rtsp_endpoint_reachable(rtsp_url, timeout):
                 reachable.add(index)
                 print(
-                    "[CAMERA PROBE OK] attempt={}/{} vehicle={} url={}".format(
-                        attempt, attempts, vehicle_id, rtsp_url
+                    "[CAMERA PROBE OK] attempt={}/{} camera={} url={}".format(
+                        attempt, attempts, camera_id, rtsp_url
                     )
                 )
             else:
                 print(
-                    "[CAMERA PROBE FAIL] attempt={}/{} vehicle={} url={}".format(
-                        attempt, attempts, vehicle_id, rtsp_url
+                    "[CAMERA PROBE FAIL] attempt={}/{} camera={} url={}".format(
+                        attempt, attempts, camera_id, rtsp_url
                     )
                 )
-        if reachable:
+        if len(reachable) == len(enabled_cameras):
             break
         if attempt < attempts and retry_interval:
             time.sleep(retry_interval)
@@ -346,49 +334,12 @@ def discover_reachable_camera_indexes(cameras=None):
 
 
 def resolve_edge_vehicle_id(reachable_camera_indexes, cameras=None):
-    """Resolve the physical vehicle identity from the reachable camera IP."""
-    cameras = cameras or configured_cameras()
-    explicit_vehicle_id = os.getenv("EDGE_VEHICLE_ID", "").strip()
-
-    selected = [
-        (index, vehicle_id, rtsp_url)
-        for index, (_name, vehicle_id, rtsp_url) in enumerate(cameras, start=1)
-        if index in reachable_camera_indexes
-    ]
-    if len(selected) == 1:
-        _index, vehicle_id, rtsp_url = selected[0]
-        host = urlsplit(rtsp_url).hostname or rtsp_url
-        if explicit_vehicle_id and explicit_vehicle_id != vehicle_id:
-            raise SystemExit(
-                "EDGE_VEHICLE_ID={} conflicts with camera {} mapped to {}. "
-                "Remove the override or correct the camera mapping.".format(
-                    explicit_vehicle_id, host, vehicle_id
-                )
-            )
-        print(
-            "[EDGE IDENTITY] camera_ip={} vehicle_id={}".format(
-                host, vehicle_id
-            )
-        )
-        return vehicle_id
-
-    if not selected and explicit_vehicle_id:
-        print(
-            "[EDGE IDENTITY EXPLICIT] vehicle_id={} reachable_cameras={}".format(
-                explicit_vehicle_id, len(selected)
-            )
-        )
-        return explicit_vehicle_id
-
-    if not selected:
-        raise SystemExit(
-            "Cannot determine vehicle_id: no camera is reachable. "
-            "Check the camera connection or set EDGE_VEHICLE_ID explicitly."
-        )
-    raise SystemExit(
-        "Cannot determine one vehicle_id: multiple cameras are reachable. "
-        "Separate the camera networks or set EDGE_VEHICLE_ID explicitly."
-    )
+    """Use the same vehicle identity for both cameras and all domains."""
+    vehicle_id = os.getenv("EDGE_VEHICLE_ID", "VHC-001").strip() or "VHC-001"
+    print("[EDGE IDENTITY] vehicle_id={} reachable_cameras={}".format(
+        vehicle_id, len(reachable_camera_indexes)
+    ))
+    return vehicle_id
 
 
 def print_domain_link_diagnostics():
@@ -456,7 +407,7 @@ def build_components(
     edge_vehicle_id = (
         edge_vehicle_id
         or os.getenv("EDGE_VEHICLE_ID", "").strip()
-        or os.getenv("VEHICLE_1_ID", "VHC-001")
+        or "VHC-001"
     )
     common_cloud_environment = {
         "CLOUD_HTTP_URL": cloud_http_url,
@@ -566,7 +517,9 @@ def build_components(
     if enabled("WIFI_ENABLED"):
         wifi_environment = dict(common_cloud_environment)
         wifi_environment.update({
-            "WIFI_UDP_HOST": os.getenv("WIFI_UDP_HOST", "0.0.0.0"),
+            "WIFI_UDP_HOST": os.getenv(
+                "WIFI_UDP_HOST", os.getenv("WIFI_JETSON_ADDRESS", "192.168.4.100")
+            ),
             "WIFI_UDP_PORT": os.getenv("WIFI_UDP_PORT", "6001"),
             "WIFI_DEVICE_HOST": os.getenv("WIFI_DEVICE_HOST", "192.168.4.201"),
             "WIFI_NETWORK_INTERFACE": os.getenv("WIFI_NETWORK_INTERFACE", "eno1"),
@@ -623,7 +576,7 @@ def build_components(
         ))
 
     cameras = configured_cameras()
-    for index, (name, vehicle_id, rtsp_url) in enumerate(cameras, start=1):
+    for index, (name, camera_id, rtsp_url) in enumerate(cameras, start=1):
         if not enabled("CAMERA_{}_ENABLED".format(index)):
             continue
         if (
@@ -632,13 +585,13 @@ def build_components(
         ):
             print(
                 "[CAMERA SKIP] {} RTSP endpoint is unreachable: {}".format(
-                    vehicle_id, rtsp_url
+                    camera_id, rtsp_url
                 )
             )
             continue
-        print("[CAMERA SELECT] {} -> {}".format(vehicle_id, rtsp_url))
+        print("[CAMERA SELECT] {} -> {}".format(camera_id, rtsp_url))
         environment = dict(common_vehicle_environment)
-        environment.update({"VEHICLE_ID": vehicle_id, "RTSP_URL": rtsp_url})
+        environment.update({"VEHICLE_ID": edge_vehicle_id, "CAMERA_ID": camera_id, "RTSP_URL": rtsp_url})
         components.append(Component(
             name=name,
             command=[sys.executable, "-u", str(BASE_DIR / "run_vehicle_jetson.py")],

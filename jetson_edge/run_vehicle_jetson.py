@@ -28,10 +28,11 @@ VIDEO_MODE = os.getenv("VIDEO_MODE", "copy").lower()
 
 # cpolar 对应的 WebSocket 云端入口；随机域名变化后修改这里。
 CLOUD_WS_URL = os.getenv(
-    "CLOUD_WS_URL", "ws://719b8bb7.r7.nas.cpolar.cn"
+    "CLOUD_WS_URL", "wss://icvsecvideo.vip.cpolar.cn"
 )
 
 VEHICLE_ID = os.getenv("VEHICLE_ID", "VHC-001")
+CAMERA_ID = os.getenv("CAMERA_ID", "camera-001")
 
 # 必须与云端 run_cloud.py 中的 INGEST_TOKEN 完全一致。
 INGEST_TOKEN = os.getenv(
@@ -246,6 +247,7 @@ def main():
         "--source", RTSP_URL,
         "--cloud", CLOUD_WS_URL,
         "--vehicle-id", VEHICLE_ID,
+        "--camera-id", CAMERA_ID,
         "--token", INGEST_TOKEN,
         "--width", str(MAX_WIDTH),
         "--fps", str(TARGET_FPS),

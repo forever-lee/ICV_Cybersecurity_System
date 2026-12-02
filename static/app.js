@@ -80,7 +80,10 @@
   };
 
   const state = {
-    vehicleId: new URLSearchParams(location.search).get("vehicle") || "VHC-001",
+    vehicleId: "VHC-001",
+    connectGeneration: 0,
+    cameraId: ["camera-001", "camera-002"].includes(new URLSearchParams(location.search).get("camera"))
+      ? new URLSearchParams(location.search).get("camera") : "camera-001",
     liveSocket: null, metricsSocket: null, reconnectTimer: null,
     liveConnectedAt: 0, liveRecoveryAt: 0, liveRecoveryTimer: null,
     sequenceLagStartedAt: 0,
@@ -408,7 +411,7 @@
     document.querySelectorAll(".side-link[data-view]").forEach((link) => link.classList.toggle("active", link.dataset.view === view));
     $("currentViewName").textContent = VIEW_NAMES[view];
     document.title = `${VIEW_NAMES[view]} · V-SHIELD`;
-    if (updateHash) history.replaceState(null, "", `${location.pathname}?vehicle=${encodeURIComponent(state.vehicleId)}#${view}`);
+    if (updateHash) history.replaceState(null, "", `${location.pathname}?camera=${encodeURIComponent(state.cameraId)}#${view}`);
     closeMobileNav();
     const toolBridge = toolBridges[view];
     if (toolBridge) toolBridge.ensureFrame();
@@ -1216,7 +1219,8 @@
     monitorEndToEndLatency(latency);
   });
 
-  function connect({ preserveLastFrame = false } = {}) {
+  async function connect({ preserveLastFrame = false } = {}) {
+    const generation = ++state.connectGeneration;
     clearTimeout(state.reconnectTimer);
     clearTimeout(state.liveRecoveryTimer);
     state.liveRecoveryTimer = null;
@@ -1227,8 +1231,26 @@
     resetPlayback({ resetMedia: !fmp4Supported, preserveLastFrame });
     setConnection(false, "正在连接");
     if (fmp4Supported) prepareMediaSource(null, preserveLastFrame);
+    if (!fmp4Supported && state.cameraId === "camera-002") {
+      setConnection(false, "当前浏览器不支持第二路 fMP4 视频");
+      return;
+    }
     const livePath = fmp4Supported ? "/ws/live-fmp4/" : "/ws/live/";
-    const liveSocket = new WebSocket(wsUrl(`${livePath}${encodeURIComponent(state.vehicleId)}`));
+    let videoAccess;
+    try {
+      const response = await fetch(`/api/video-ticket?vehicle_id=${encodeURIComponent(state.vehicleId)}&camera_id=${encodeURIComponent(state.cameraId)}`);
+      if (!response.ok) throw new Error("video ticket request failed");
+      videoAccess = await response.json();
+    } catch (_) {
+      if (generation === state.connectGeneration) {
+        setConnection(false, "视频隧道连接准备失败");
+        scheduleReconnect();
+      }
+      return;
+    }
+    if (generation !== state.connectGeneration) return;
+    const videoUrl = `${videoAccess.ws_base}${livePath}${encodeURIComponent(state.vehicleId)}?camera_id=${encodeURIComponent(state.cameraId)}&ticket=${encodeURIComponent(videoAccess.ticket)}`;
+    const liveSocket = new WebSocket(videoUrl);
     state.liveSocket = liveSocket;
     liveSocket.binaryType = "arraybuffer";
     liveSocket.onmessage = fmp4Supported ? enqueueFmp4 : enqueueFrame;
@@ -1242,7 +1264,7 @@
       scheduleReconnect();
     };
     liveSocket.onerror = () => liveSocket.close();
-    const metricsSocket = new WebSocket(wsUrl(`/ws/metrics/${encodeURIComponent(state.vehicleId)}`));
+    const metricsSocket = new WebSocket(wsUrl(`/ws/metrics/${encodeURIComponent(state.vehicleId)}?camera_id=${encodeURIComponent(state.cameraId)}`));
     state.metricsSocket = metricsSocket;
     state.wifiConnectAt = Date.now();
     metricsSocket.onmessage = (event) => {
@@ -2725,6 +2747,15 @@
     const link = document.createElement("a"); link.download = `${state.vehicleId}-${Date.now()}.jpg`; link.href = canvas.toDataURL("image/jpeg", .94); link.click(); toast("当前画面已保存");
   });
   $("fullscreenButton").addEventListener("click", () => { const target = $("videoStage"); if (document.fullscreenElement) document.exitFullscreen(); else target.requestFullscreen().catch(() => toast("浏览器未允许全屏显示")); });
+  $("cameraSelect").value = state.cameraId;
+  $("cameraTitle").textContent = state.cameraId;
+  $("cameraSelect").addEventListener("change", (event) => {
+    state.cameraId = event.target.value;
+    $("cameraTitle").textContent = state.cameraId;
+    history.replaceState(null, "", `${location.pathname}?camera=${encodeURIComponent(state.cameraId)}#${state.currentView}`);
+    connect();
+  });
+
   $("vehicleSelect").addEventListener("change", (event) => {
     state.vehicleId = event.target.value; $("overlayVehicle").textContent = state.vehicleId;
     state.liveRecoveryAt = 0;
@@ -2736,7 +2767,7 @@
     state.wifiClearBeforeMs = 0; state.wifiClearBaseCount = 0; state.wifiClearBaseAlertCount = 0;
     resetNavigationView();
     bodyStatusDataSource.reset();
-    history.replaceState(null, "", `${location.pathname}?vehicle=${encodeURIComponent(state.vehicleId)}#${state.currentView}`);
+    history.replaceState(null, "", `${location.pathname}?camera=${encodeURIComponent(state.cameraId)}#${state.currentView}`);
     renderDomainPages(); setupDomainOpenButtons(); setupBodyDemo(); setupBodyCanoeAttack(); setupBodyTransmissionControls(); connect();
   });
 
