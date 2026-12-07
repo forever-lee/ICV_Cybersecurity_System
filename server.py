@@ -2078,7 +2078,7 @@ async def trigger_body_canoe_attack(vehicle_id: str, request: Request):
 
 @app.post("/api/vehicles/{vehicle_id}/body/canoe-attack/frame")
 async def ingest_body_canoe_attack_frame(vehicle_id: str, request: Request):
-    """Compare two CAN0 readbacks from one isolated CANoe 0x211 request."""
+    """Compare two CAN1 readbacks from one isolated CANoe 0x211 request."""
     if bearer_token(request.headers) != INGEST_TOKEN:
         raise HTTPException(status_code=401, detail="invalid ingest token")
     payload = await request.json()
@@ -2135,9 +2135,9 @@ async def ingest_body_canoe_attack_frame(vehicle_id: str, request: Request):
             "changed_functions": changed_functions,
             "anomaly_location": "Byte {} · Bit {}".format(
                 byte_index, byte_index * 8 + mask.bit_length() - 1),
-            "reason": "CAN0 回传的 0x211 与同次攻击基线帧相比，{}发生变化".format(
+            "reason": "CAN1 回传的 0x211 与同次攻击基线帧相比，{}发生变化".format(
                 "、".join(changed_functions)),
-            "source": "CANoe → S32K344 CAN0 → Jetson → 云端",
+            "source": "CANoe CAN1 → S32K344 CAN1 接收 → Jetson → 云端",
         }
     return {"accepted": True, "command": dict(command) if command else None}
 

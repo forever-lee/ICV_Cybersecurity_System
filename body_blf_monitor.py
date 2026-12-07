@@ -176,6 +176,8 @@ class EdgeFrameMonitor:
     def __init__(self):
         self.lock = Lock()
         self.frames = {can_id: FrameSummary() for can_id in TARGET_IDS}
+        self.latency_sources = {can_id: "jetson_udp_receive" for can_id in TARGET_IDS}
+        self.cloud_received_at_ms = {can_id: None for can_id in TARGET_IDS}
         self.last_received = 0.0
 
     def ingest(self, items):
@@ -187,16 +189,31 @@ class EdgeFrameMonitor:
                 data = bytes.fromhex(item["data_hex"])
                 if len(data) != 8:
                     continue
-                msg = SimpleNamespace(timestamp=float(item["received_at_ms"]) / 1000,
+                received_at_ms = int(item["received_at_ms"])
+                board_at_ms = item.get("board_received_at_ms")
+                use_board_time = (isinstance(board_at_ms, int) and
+                                  -100 <= received_at_ms - board_at_ms <= 5000)
+                timestamp_ms = board_at_ms if use_board_time else received_at_ms
+                msg = SimpleNamespace(timestamp=timestamp_ms / 1000,
                                       dlc=8, is_fd=False, is_rx=True, data=data)
                 self.frames[can_id].add(msg)
+                self.latency_sources[can_id] = (
+                    "board_can_receive" if use_board_time else "jetson_udp_receive")
+                self.cloud_received_at_ms[can_id] = int(time.time() * 1000)
                 self.last_received = time.monotonic()
         return self.snapshot()
 
     def snapshot(self):
         with self.lock:
+            frames = []
+            for can_id in TARGET_IDS:
+                frame = self.frames[can_id].json(can_id)
+                frame["latency_source"] = self.latency_sources[can_id]
+                frame["cloud_received_at_ms"] = self.cloud_received_at_ms[can_id]
+                frames.append(frame)
             return {"running": self.last_received > 0 and time.monotonic() - self.last_received < 5,
-                    "frames": [self.frames[can_id].json(can_id) for can_id in TARGET_IDS]}
+                    "server_time_ms": int(time.time() * 1000),
+                    "frames": frames}
 
 
 _edge_monitors = {}

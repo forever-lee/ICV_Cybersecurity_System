@@ -527,7 +527,7 @@ def run_udp(args):
                 TRANSMISSION_ACK_PACKET_SIZE, RAW_CAN_PACKET_SIZE,
             ) and data[:2] == PACKET_MAGIC:
                 decoded = decode_serial_packet(data)
-                if decoded.get("inspectorFrame"):
+                if decoded.get("attackFrame"):
                     raw = decoded.get("rawCanFrame") or {}
                     if raw.get("can_id") == 0x211 and raw.get("dlc") == 8:
                         item = {"can_id": 0x211, "data_hex": bytes(raw["data"]).hex(),
@@ -539,11 +539,17 @@ def run_udp(args):
                             except queue.Empty:
                                 pass
                         attack_queue.put_nowait(item)
-                        continue
+                    continue
+                if decoded.get("inspectorFrame"):
+                    raw = decoded.get("rawCanFrame") or {}
                     if raw.get("can_id") in (0x1D1, 0x228) and raw.get("dlc") == 8:
                         item = {"can_id": raw["can_id"],
                                 "data_hex": bytes(raw["data"]).hex(),
                                 "received_at_ms": received_at_ms}
+                        if decoded.get("inspectorCaptureTimestamp"):
+                            board_at_ms = decoded.get("boardCanReceivedAtMs")
+                            if isinstance(board_at_ms, int) and -100 <= received_at_ms - board_at_ms <= 5000:
+                                item["board_received_at_ms"] = board_at_ms
                         if inspector_queue.full():
                             try:
                                 inspector_queue.get_nowait()

@@ -75,6 +75,28 @@ def test_inspector_marker_only_applies_to_targeted_packet():
         marked[-1] ^= value
     assert decode_serial_packet(normal)["inspectorFrame"] is False
     assert decode_serial_packet(bytes(marked))["inspectorFrame"] is True
+    assert decode_serial_packet(bytes(marked))["attackFrame"] is False
+    marked[31] = 0xA2
+    marked[39] = 0
+    for value in marked[:39]:
+        marked[39] ^= value
+    marked[-1] = 0
+    for value in marked[:-1]:
+        marked[-1] ^= value
+    assert decode_serial_packet(bytes(marked))["attackFrame"] is True
+    assert decode_serial_packet(bytes(marked))["inspectorFrame"] is False
+    marked[31] = 0xA3
+    marked[39] = 0
+    for value in marked[:39]:
+        marked[39] ^= value
+    marked[-1] = 0
+    for value in marked[:-1]:
+        marked[-1] ^= value
+    decoded = decode_serial_packet(bytes(marked))
+    assert decoded["inspectorFrame"] is True
+    assert decoded["inspectorCaptureTimestamp"] is True
+    assert decoded["boardSentAtMs"] == 1700000000100
+    assert decoded["boardCanReceivedAtMs"] == 1700000000100
 
 
 def test_binary_udp_packet_maps_to_cloud_schema():
