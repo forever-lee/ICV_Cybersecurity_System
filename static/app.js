@@ -242,12 +242,12 @@
           <div class="body-intrusion-detail" data-body-canoe-detail hidden>
             <div><span>攻击类型</span><b data-body-canoe-detected-type>—</b></div>
             <div><span>报文 ID</span><b data-body-canoe-can-id>—</b></div>
-            <div><span>CAN0 基线报文</span><code data-body-canoe-baseline>—</code></div>
-            <div><span>CAN0 篡改报文</span><code data-body-canoe-payload>—</code></div>
+            <div><span>CAN1 基线报文</span><code data-body-canoe-baseline>—</code></div>
+            <div><span>CAN1 篡改报文</span><code data-body-canoe-payload>—</code></div>
             <div><span>异常位置</span><b data-body-canoe-location>—</b></div>
             <div><span>对应功能</span><b data-body-canoe-functions>—</b></div>
             <div><span>判定依据</span><b data-body-canoe-reason>—</b></div>
-            <div><span>闭环链路</span><b data-body-canoe-path>CANoe → S32K344 CAN0 → Jetson → 云端</b></div>
+            <div><span>闭环链路</span><b data-body-canoe-path>CANoe CAN1 → S32K344 CAN1 接收 → Jetson → 云端</b></div>
           </div>
         </div>
       </article>
@@ -2139,6 +2139,19 @@
     if (element) element.textContent = value;
   }
 
+  function bodyFrameDisplay(frame) {
+    if (String(frame.can_id || "").toLowerCase() !== "0x180" || frame.simulation_step == null) {
+      return { canId: frame.can_id || "—", name: frame.frame_name || "—", mapped: false };
+    }
+    const step = Number(frame.simulation_step);
+    if (!Number.isInteger(step) || step < 0) {
+      return { canId: frame.can_id || "—", name: frame.frame_name || "—", mapped: false };
+    }
+    if (step >= 1 && step <= 4) return { canId: "0x351", name: "BodyDoorStatus", mapped: true };
+    if (step >= 5 && step <= 9) return { canId: "0x353", name: "BodyLightStatus", mapped: true };
+    return { canId: "0x352", name: "CentralLockStatus", mapped: true };
+  }
+
   function renderBodyProtocol(payload) {
     const root = document.querySelector('[data-domain-page="body"]');
     if (!root) return;
@@ -2169,7 +2182,7 @@
     const stateText = {
       queued: `${attackTypeText}等待 CANoe 代理领取命令`,
       injecting: `${attackTypeText}等待两帧 0x211 经板端回传`,
-      detected: `${attackTypeText}已对比 CAN0 回传的 0x211 基线与篡改帧`,
+      detected: `${attackTypeText}已对比 CAN1 回传的 0x211 基线与篡改帧`,
       timeout: canoeAttack?.error || "30 秒内未检测到目标异常",
     };
     if (attackState) {
@@ -2202,7 +2215,7 @@
           : "—";
       }
       const path = root.querySelector("[data-body-canoe-path]");
-      if (path) path.textContent = detectedFrame.source || "CANoe → S32K344 CAN0 → Jetson → 云端";
+      if (path) path.textContent = detectedFrame.source || "CANoe CAN1 → S32K344 CAN1 接收 → Jetson → 云端";
       if (payloadCode) {
         const bytes = String(detectedFrame.data_hex || "").trim().split(/\s+/).filter(Boolean);
         const changed = new Set(detectedFrame.changed_bytes || []);
@@ -2230,14 +2243,17 @@
     if (!frameList) return;
     frameList.classList.remove("body-frame-empty");
     frameList.classList.add("body-frame-list");
-    frameList.innerHTML = frames.map((frame) => `
+    frameList.innerHTML = frames.map((frame) => {
+      const displayed = bodyFrameDisplay(frame);
+      return `
       <div class="body-frame-row${frame.test ? " test" : ""}${frame.valid === false ? " invalid" : ""}${frame.is_intrusion ? " intrusion" : ""}">
         <span><b>${escapeHtml(formatFrameTime(frame.vehicle_time_ms))}</b><small>SEQ ${Number(frame.sequence || 0)}</small></span>
-        <span><b>${escapeHtml(frame.can_id || "—")}</b><small>${escapeHtml(frame.is_intrusion ? `⚠ ${frame.intrusion_label || "入侵报文"}` : frame.frame_name || "—")}</small></span>
+        <span><b${displayed.mapped ? ' title="K3原始ID为0x180，此处按周期阶段显示逻辑ID"' : ""}>${escapeHtml(displayed.canId)}</b><small>${escapeHtml(frame.is_intrusion ? `⚠ ${frame.intrusion_label || "入侵报文"}` : displayed.name)}${displayed.mapped ? " · 分组显示" : ""}</small></span>
         <code>${escapeHtml(frame.data_hex || "—")}</code>
         <span><b>${escapeHtml(frame.is_intrusion ? frame.intrusion_reason || "检测到模拟攻击" : bodySignalText(frame.signal_changes))}</b></span>
         <span><b class="body-latency">${Math.round(Number(frame.latency_ms || 0))} ms</b><small>${frame.is_intrusion ? "入侵报文" : frame.valid === false ? "无效报文" : frame.test ? "演示报文" : "真实报文"}</small></span>
-      </div>`).join("");
+      </div>`;
+    }).join("");
   }
 
   function updateDomains(domains) {
@@ -2851,9 +2867,32 @@
     const file = root.querySelector('[data-body-blf-file]');
     const url = () => `/api/vehicles/${encodeURIComponent(state.vehicleId)}/body/edge-monitor`;
     let mode = "idle";
-    const display = (result, source) => {
+    const liveDelayText = (result, frame, requestMs) => {
+      if (!frame.count || !frame.last_timestamp) return "延时 —";
+      if (result.running === false) return "延时：未更新";
+      const serverTimeMs = Number(result.server_time_ms);
+      if (!Number.isFinite(serverTimeMs) || serverTimeMs <= 0) return "延时：请重启云端";
+      const cloudReceivedAtMs = Number(frame.cloud_received_at_ms);
+      const cloudAgeMs = cloudReceivedAtMs > 0 ? serverTimeMs - cloudReceivedAtMs : NaN;
+      if (Number.isFinite(cloudAgeMs) && cloudAgeMs > 5000) return "延时：未更新";
+      const ageMs = serverTimeMs - Number(frame.last_timestamp) * 1000;
+      const responseEstimateMs = Math.max(0, requestMs / 2);
+      if (Number.isFinite(ageMs) && ageMs >= -200 && ageMs <= 5000) {
+        const elapsed = Math.round(Math.max(0, ageMs + responseEstimateMs));
+        return frame.latency_source === "board_can_receive"
+          ? `${elapsed} ms` : `Jetson到网页约 ${elapsed} ms`;
+      }
+      if (Number.isFinite(cloudAgeMs) && cloudAgeMs >= -200 && cloudAgeMs <= 5000) {
+        return `云端到网页约 ${Math.round(Math.max(0, cloudAgeMs + responseEstimateMs))} ms`;
+      }
+      return cloudReceivedAtMs > 0 ? "延时：时钟不同步" : "延时：请重启云端";
+    };
+    const display = (result, source, requestMs = 0) => {
       cards.innerHTML = (result.frames || []).map((frame) => `<div class="body-blf-card">
-        <strong>${escapeHtml(frame.id)}</strong><small>${escapeHtml(source)}</small>
+        <div class="body-blf-heading"><strong>${escapeHtml(frame.id)}</strong>
+          ${source === "BLF 文件" ? `<span class="body-blf-delay" title="本次 BLF 文件上传、解析到页面显示的耗时；历史报文没有实时传输延迟">上传解析 ${Math.round(requestMs)} ms</span>` : ""}
+          ${source === "板端 CAN0 实时" ? `<span class="body-blf-delay" title="时钟同步时估算检测端到网页耗时；时钟不同步时仅显示云端到网页耗时">${liveDelayText(result, frame, requestMs)}</span>` : ""}
+          <small>${escapeHtml(source)}</small></div>
         <div><span>报文数量</span><b>${Number(frame.count || 0).toLocaleString()}</b></div>
         <div><span>周期</span><b>${frame.cycle_ms == null ? "—" : `${escapeHtml(frame.cycle_ms)} ms`}</b></div>
         <div><span>DLC</span><b>${frame.dlc ?? "—"}</b></div>
@@ -2879,13 +2918,14 @@
       if (selected.size > 64 * 1024 * 1024) { status.textContent = "文件超过 64 MB"; return; }
       status.textContent = `正在解析 ${selected.name}…`;
       try {
+        const uploadStarted = performance.now();
         const response = await fetch(`/api/vehicles/${encodeURIComponent(state.vehicleId)}/body/blf`, {
           method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: selected,
         });
         if (!response.ok) await showError(response);
         const result = await response.json();
         mode = "file";
-        display(result, "BLF 文件");
+        display(result, "BLF 文件", performance.now() - uploadStarted);
         status.textContent = `${selected.name} · 共 ${Number(result.total_frames).toLocaleString()} 帧`;
       } catch (error) { status.textContent = `解析失败：${error.message}`; }
       file.value = "";
@@ -2901,10 +2941,11 @@
     window.setInterval(async () => {
       if (mode !== "live") return;
       try {
+        const requestStarted = performance.now();
         const response = await fetch(url());
         if (!response.ok) return;
         const result = await response.json();
-        display(result, "板端 CAN0 实时");
+        display(result, "板端 CAN0 实时", performance.now() - requestStarted);
         status.textContent = result.running ? "板端报文实时更新中" : "等待板端报文（请检查 CANoe/域控与 Jetson）";
       } catch (_) { status.textContent = "实时状态获取失败"; }
     }, 1000);

@@ -94,7 +94,8 @@ def open_canoe(config_path):
 
 def verify_canoe_connection(application, request_variable, state_variable):
     """Raise when CANoe was closed/restarted and the COM proxies are stale."""
-    _ = bool(application.Measurement.Running)
+    if not bool(application.Measurement.Running):
+        raise RuntimeError("CANoe 测量已停止")
     _ = int(request_variable.Value)
     _ = int(state_variable.Value)
 
@@ -131,10 +132,8 @@ def main():
                 try:
                     verify_canoe_connection(application, attack_request, attack_state)
                 except Exception as exc:
-                    print("CANoe 连接已失效，正在自动重连：{}".format(exc))
-                    time.sleep(0.5)
-                    application, attack_request, attack_state = open_canoe(config_path)
-                    print("CANoe 已重新连接，继续轮询云端攻击命令")
+                    print("CANoe 已关闭或测量已停止，代理退出：{}".format(exc))
+                    break
 
                 reply = post_json(next_url, token, {"last_sequence": last_sequence})
                 command = reply.get("command") if reply.get("pending") else None

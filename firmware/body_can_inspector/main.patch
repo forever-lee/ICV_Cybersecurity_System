@@ -10,8 +10,7 @@ diff --git a/src/main.c b/src/main.c
  #define BODY_DOOR_CAN_ID           (0x351U)
  #define BODY_LOCK_CAN_ID           (0x352U)
  #define BODY_LIGHT_CAN_ID          (0x353U)
-@@ -877,4 +879,15 @@
- 
+@@ -880,1 +882,12 @@
          BodyCan_DecodeStatus(&gRxMessage);
 +
 +        /* Forward inspector frames immediately, independently of the body
@@ -24,5 +23,3 @@ diff --git a/src/main.c b/src/main.c
 +            gEthernetPacketQueue[(gEthernetQueueHead + JETSON_ETH_QUEUE_DEPTH - 1U) %
 +                                 JETSON_ETH_QUEUE_DEPTH][31] = 0xA1U;
 +        }
- 
-         /* Re-arm CAN0 immediately for the next frame. */

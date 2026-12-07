@@ -41,9 +41,11 @@ INGEST_TOKEN = "vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0"
 # 公网页面的独立访问口令，不要与车端上传令牌混用。
 DASHBOARD_ACCESS_TOKEN = "autocan4023"
 
-# 网页点击“CANoe发起篡改攻击”时，由后端自动启动本机CANoe代理。
-# 代理会打开此配置并启动Measurement，无需再单独运行代理终端。
-CANOE_AGENT_AUTOSTART_ON_ATTACK = False
+# 网页点击攻击按钮时按需启动本机 CANoe 代理；手动关闭 CANoe 后代理退出。
+# 云端与 CANoe 分处两台电脑时，可设为 0 并在 CANoe 电脑上手动运行代理。
+CANOE_AGENT_AUTOSTART_ON_ATTACK = os.getenv(
+    "CANOE_AGENT_AUTOSTART_ON_ATTACK", "0"
+).strip().lower() in {"1", "true", "yes", "on"}
 CANOE_CONFIG_PATH = os.getenv(
     "CANOE_CONFIG_PATH",
     str(BASE_DIR / "canoe_gateway" / "canoe_attack.cfg"),

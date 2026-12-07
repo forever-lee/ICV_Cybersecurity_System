@@ -331,7 +331,10 @@ def decode_serial_packet(packet):
             "error": TRANSMISSION_ACK_ERRORS.get(tx_error_code, "unknown"),
         }
     if len(packet) == RAW_CAN_PACKET_SIZE:
-        decoded["inspectorFrame"] = packet[31] == 0xA1
+        decoded["inspectorFrame"] = packet[31] in (0xA1, 0xA3)
+        decoded["inspectorCaptureTimestamp"] = packet[31] == 0xA3
+        decoded["boardCanReceivedAtMs"] = board_sent_at_ms if packet[31] == 0xA3 else None
+        decoded["attackFrame"] = packet[31] == 0xA2
         legacy_checksum = 0
         for value in packet[:39]:
             legacy_checksum ^= value
