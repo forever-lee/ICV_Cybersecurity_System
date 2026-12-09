@@ -1,0 +1,455 @@
+VERSION "EV460 BMS CAN - converted from Excel"
+
+NS_ :
+    NS_DESC_
+    CM_
+    BA_DEF_
+    BA_DEF_DEF_
+    BA_
+    VAL_
+
+BS_:
+
+BU_: BCU Vector__XXX
+
+BO_ 389 BCU_185: 8 BCU
+ SG_ BCUBattU : 7|13@0+ (0.1,0) [0|819.1] "V" Vector__XXX
+ SG_ BCUBattI : 10|14@0+ (0.1,-600) [-600|1038.3] "A" Vector__XXX
+ SG_ BCUSOC : 28|10@0+ (0.1,0) [0|102.3] "%" Vector__XXX
+ SG_ BCUFltRnk : 55|4@0+ (1,0) [0|15] "" Vector__XXX
+
+BO_ 533 BCU_215: 8 BCU
+ SG_ BCUMaxDchaPwrShoT : 7|10@0+ (0.5,0) [0|511.5] "kW" Vector__XXX
+ SG_ BCUMaxChrgPwrShoT : 13|10@0+ (0.5,0) [0|511.5] "kW" Vector__XXX
+ SG_ BCUMaxDchaIShoT : 19|10@0+ (1,0) [0|1023] "A" Vector__XXX
+ SG_ BCUMaxChrgIShoT : 25|10@0+ (1,0) [0|1023] "A" Vector__XXX
+
+BO_ 565 BCU_235: 8 BCU
+ SG_ BCUMaxDchaPwrLongT : 7|10@0+ (0.5,0) [0|511.5] "kW" Vector__XXX
+ SG_ BCUMaxChrgPwrLongT : 13|10@0+ (0.5,0) [0|511.5] "kW" Vector__XXX
+ SG_ BCUMaxDchaILongT : 19|10@0+ (1,0) [0|1023] "A" Vector__XXX
+ SG_ BCUMaxChrgILongT : 25|10@0+ (1,0) [0|1023] "A" Vector__XXX
+ SG_ BCUMinDchaIU : 47|9@0+ (1,0) [0|511] "V" Vector__XXX
+
+BO_ 645 BCU_285: 8 BCU
+ SG_ BCUMaxDchaPwrContns : 7|10@0+ (0.5,0) [0|511.5] "kW" Vector__XXX
+ SG_ BCUMaxChrgPwrContns : 13|10@0+ (0.5,0) [0|511.5] "kW" Vector__XXX
+ SG_ BCUMaxDchaIContns : 19|10@0+ (1,0) [0|1023] "A" Vector__XXX
+ SG_ BCUMaxChrgIContns : 25|10@0+ (1,0) [0|1023] "A" Vector__XXX
+ SG_ BCUMaxChrgU : 47|9@0+ (1,0) [0|511] "V" Vector__XXX
+
+BO_ 773 BCU_305: 8 BCU
+ SG_ BCUChrgSts : 42|2@0+ (1,0) [0|3] "" Vector__XXX
+
+BO_ 805 BCU_325: 8 BCU
+ SG_ BCUMaxBattT : 7|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUMinBattT : 15|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUAvrgBattT : 45|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+
+BO_ 1601 BCU_641: 8 BCU
+ SG_ BCUCellU1 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU2 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU3 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU4 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1602 BCU_642: 8 BCU
+ SG_ BCUCellU5 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU6 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU7 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU8 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1603 BCU_643: 8 BCU
+ SG_ BCUCellU9 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU10 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU11 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU12 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1604 BCU_644: 8 BCU
+ SG_ BCUCellU13 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU14 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU15 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU16 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1605 BCU_645: 8 BCU
+ SG_ BCUCellU17 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU18 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU19 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU20 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1606 BCU_646: 8 BCU
+ SG_ BCUCellU21 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU22 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU23 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU24 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1607 BCU_647: 8 BCU
+ SG_ BCUCellU25 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU26 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU27 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU28 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1608 BCU_648: 8 BCU
+ SG_ BCUCellU29 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU30 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU31 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU32 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1609 BCU_649: 8 BCU
+ SG_ BCUCellU33 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU34 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU35 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU36 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1610 BCU_64A: 8 BCU
+ SG_ BCUCellU37 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU38 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU39 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU40 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1611 BCU_64B: 8 BCU
+ SG_ BCUCellU41 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU42 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU43 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU44 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1612 BCU_64C: 8 BCU
+ SG_ BCUCellU45 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU46 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU47 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU48 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1613 BCU_64D: 8 BCU
+ SG_ BCUCellU49 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU50 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU51 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU52 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1614 BCU_64E: 8 BCU
+ SG_ BCUCellU53 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU54 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU55 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU56 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1615 BCU_64F: 8 BCU
+ SG_ BCUCellU57 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU58 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU59 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU60 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1616 BCU_650: 8 BCU
+ SG_ BCUCellU61 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU62 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU63 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU64 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1617 BCU_651: 8 BCU
+ SG_ BCUCellU65 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU66 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU67 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU68 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1618 BCU_652: 8 BCU
+ SG_ BCUCellU69 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU70 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU71 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU72 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1619 BCU_653: 8 BCU
+ SG_ BCUCellU73 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU74 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU75 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU76 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1620 BCU_654: 8 BCU
+ SG_ BCUCellU77 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU78 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU79 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU80 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1621 BCU_655: 8 BCU
+ SG_ BCUCellU81 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU82 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU83 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU84 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1622 BCU_656: 8 BCU
+ SG_ BCUCellU85 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU86 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU87 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU88 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1623 BCU_657: 8 BCU
+ SG_ BCUCellU89 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU90 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU91 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU92 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1624 BCU_658: 8 BCU
+ SG_ BCUCellU93 : 7|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU94 : 23|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU95 : 39|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+ SG_ BCUCellU96 : 55|16@0+ (0.001,0) [0|65.535] "V" Vector__XXX
+
+BO_ 1653 BCU_675: 8 BCU
+ SG_ BCUModT1 : 7|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT2 : 15|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT3 : 23|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT4 : 31|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT5 : 39|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT6 : 47|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT7 : 55|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT8 : 63|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+
+BO_ 1669 BCU_685: 8 BCU
+ SG_ BCUModT9 : 7|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT10 : 15|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT11 : 23|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT12 : 31|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT13 : 39|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT14 : 47|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT15 : 55|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT16 : 63|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+
+BO_ 1685 BCU_695: 8 BCU
+ SG_ BCUModT17 : 7|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT18 : 15|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT19 : 23|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT20 : 31|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT21 : 39|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT22 : 47|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT23 : 55|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT24 : 63|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+
+BO_ 1701 BCU_6A5: 8 BCU
+ SG_ BCUModT25 : 7|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT26 : 15|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT27 : 23|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT28 : 31|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT29 : 39|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT30 : 47|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT31 : 55|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+ SG_ BCUModT32 : 63|8@0+ (1,-40) [-40|215] "degC" Vector__XXX
+
+CM_ BO_ 389 "EV460电池管理系统报文 0x185，周期 10 ms。";
+CM_ SG_ 389 BCUBattU "电池总电压";
+CM_ SG_ 389 BCUBattI "电池总电流";
+CM_ SG_ 389 BCUSOC "电池荷电量";
+CM_ SG_ 389 BCUFltRnk "电池故障等级";
+CM_ BO_ 533 "EV460电池管理系统报文 0x215，周期 20 ms。";
+CM_ SG_ 533 BCUMaxDchaPwrShoT "电池最大放电功率(短时)";
+CM_ SG_ 533 BCUMaxChrgPwrShoT "电池最大充电功率(短时)";
+CM_ SG_ 533 BCUMaxDchaIShoT "电池最大放电电流(短时)";
+CM_ SG_ 533 BCUMaxChrgIShoT "电池最大充电电流(短时)";
+CM_ BO_ 565 "EV460电池管理系统报文 0x235，周期 100 ms。";
+CM_ SG_ 565 BCUMaxDchaPwrLongT "电池最大放电功率(长时)";
+CM_ SG_ 565 BCUMaxChrgPwrLongT "电池最大充电功率(长时)";
+CM_ SG_ 565 BCUMaxDchaILongT "电池最大放电电流(长时)";
+CM_ SG_ 565 BCUMaxChrgILongT "电池最大充电电流(长时)";
+CM_ SG_ 565 BCUMinDchaIU "电池最小放电电压";
+CM_ BO_ 645 "EV460电池管理系统报文 0x285，周期 100 ms。";
+CM_ SG_ 645 BCUMaxDchaPwrContns "电池最大持续放电功率";
+CM_ SG_ 645 BCUMaxChrgPwrContns "电池最大持续充电功率";
+CM_ SG_ 645 BCUMaxDchaIContns "电池最大持续放电电流";
+CM_ SG_ 645 BCUMaxChrgIContns "电池最大持续充电电流";
+CM_ SG_ 645 BCUMaxChrgU "电池最大充电电压";
+CM_ BO_ 773 "EV460电池管理系统报文 0x305，周期 100 ms。";
+CM_ SG_ 773 BCUChrgSts "电池充电状态";
+CM_ BO_ 805 "EV460电池管理系统报文 0x325，周期 100 ms。";
+CM_ SG_ 805 BCUMaxBattT "电池最高温度";
+CM_ SG_ 805 BCUMinBattT "电池最低温度";
+CM_ SG_ 805 BCUAvrgBattT "电池平均温度";
+CM_ BO_ 1601 "EV460电池管理系统报文 0x641，周期 1000 ms。";
+CM_ SG_ 1601 BCUCellU1 "蓄电池单体电压(1)";
+CM_ SG_ 1601 BCUCellU2 "蓄电池单体电压(2)";
+CM_ SG_ 1601 BCUCellU3 "蓄电池单体电压(3)";
+CM_ SG_ 1601 BCUCellU4 "蓄电池单体电压(4)";
+CM_ BO_ 1602 "EV460电池管理系统报文 0x642，周期 1000 ms。";
+CM_ SG_ 1602 BCUCellU5 "蓄电池单体电压(5)";
+CM_ SG_ 1602 BCUCellU6 "蓄电池单体电压(6)";
+CM_ SG_ 1602 BCUCellU7 "蓄电池单体电压(7)";
+CM_ SG_ 1602 BCUCellU8 "蓄电池单体电压(8)";
+CM_ BO_ 1603 "EV460电池管理系统报文 0x643，周期 1000 ms。";
+CM_ SG_ 1603 BCUCellU9 "蓄电池单体电压(9)";
+CM_ SG_ 1603 BCUCellU10 "蓄电池单体电压(10)";
+CM_ SG_ 1603 BCUCellU11 "蓄电池单体电压(11)";
+CM_ SG_ 1603 BCUCellU12 "蓄电池单体电压(12)";
+CM_ BO_ 1604 "EV460电池管理系统报文 0x644，周期 1000 ms。";
+CM_ SG_ 1604 BCUCellU13 "蓄电池单体电压(13)";
+CM_ SG_ 1604 BCUCellU14 "蓄电池单体电压(14)";
+CM_ SG_ 1604 BCUCellU15 "蓄电池单体电压(15)";
+CM_ SG_ 1604 BCUCellU16 "蓄电池单体电压(16)";
+CM_ BO_ 1605 "EV460电池管理系统报文 0x645，周期 1000 ms。";
+CM_ SG_ 1605 BCUCellU17 "蓄电池单体电压(17)";
+CM_ SG_ 1605 BCUCellU18 "蓄电池单体电压(18)";
+CM_ SG_ 1605 BCUCellU19 "蓄电池单体电压(19)";
+CM_ SG_ 1605 BCUCellU20 "蓄电池单体电压(20)";
+CM_ BO_ 1606 "EV460电池管理系统报文 0x646，周期 1000 ms。";
+CM_ SG_ 1606 BCUCellU21 "蓄电池单体电压(21)";
+CM_ SG_ 1606 BCUCellU22 "蓄电池单体电压(22)";
+CM_ SG_ 1606 BCUCellU23 "蓄电池单体电压(23)";
+CM_ SG_ 1606 BCUCellU24 "蓄电池单体电压(24)";
+CM_ BO_ 1607 "EV460电池管理系统报文 0x647，周期 1000 ms。";
+CM_ SG_ 1607 BCUCellU25 "蓄电池单体电压(25)";
+CM_ SG_ 1607 BCUCellU26 "蓄电池单体电压(26)";
+CM_ SG_ 1607 BCUCellU27 "蓄电池单体电压(27)";
+CM_ SG_ 1607 BCUCellU28 "蓄电池单体电压(28)";
+CM_ BO_ 1608 "EV460电池管理系统报文 0x648，周期 1000 ms。";
+CM_ SG_ 1608 BCUCellU29 "蓄电池单体电压(29)";
+CM_ SG_ 1608 BCUCellU30 "蓄电池单体电压(30)";
+CM_ SG_ 1608 BCUCellU31 "蓄电池单体电压(31)";
+CM_ SG_ 1608 BCUCellU32 "蓄电池单体电压(32)";
+CM_ BO_ 1609 "EV460电池管理系统报文 0x649，周期 1000 ms。";
+CM_ SG_ 1609 BCUCellU33 "蓄电池单体电压(33)";
+CM_ SG_ 1609 BCUCellU34 "蓄电池单体电压(34)";
+CM_ SG_ 1609 BCUCellU35 "蓄电池单体电压(35)";
+CM_ SG_ 1609 BCUCellU36 "蓄电池单体电压(36)";
+CM_ BO_ 1610 "EV460电池管理系统报文 0x64A，周期 1000 ms。";
+CM_ SG_ 1610 BCUCellU37 "蓄电池单体电压(37)";
+CM_ SG_ 1610 BCUCellU38 "蓄电池单体电压(38)";
+CM_ SG_ 1610 BCUCellU39 "蓄电池单体电压(39)";
+CM_ SG_ 1610 BCUCellU40 "蓄电池单体电压(40)";
+CM_ BO_ 1611 "EV460电池管理系统报文 0x64B，周期 1000 ms。";
+CM_ SG_ 1611 BCUCellU41 "蓄电池单体电压(41)";
+CM_ SG_ 1611 BCUCellU42 "蓄电池单体电压(42)";
+CM_ SG_ 1611 BCUCellU43 "蓄电池单体电压(43)";
+CM_ SG_ 1611 BCUCellU44 "蓄电池单体电压(44)";
+CM_ BO_ 1612 "EV460电池管理系统报文 0x64C，周期 1000 ms。";
+CM_ SG_ 1612 BCUCellU45 "蓄电池单体电压(45)";
+CM_ SG_ 1612 BCUCellU46 "蓄电池单体电压(46)";
+CM_ SG_ 1612 BCUCellU47 "蓄电池单体电压(47)";
+CM_ SG_ 1612 BCUCellU48 "蓄电池单体电压(48)";
+CM_ BO_ 1613 "EV460电池管理系统报文 0x64D，周期 1000 ms。";
+CM_ SG_ 1613 BCUCellU49 "蓄电池单体电压(49)";
+CM_ SG_ 1613 BCUCellU50 "蓄电池单体电压(50)";
+CM_ SG_ 1613 BCUCellU51 "蓄电池单体电压(51)";
+CM_ SG_ 1613 BCUCellU52 "蓄电池单体电压(52)";
+CM_ BO_ 1614 "EV460电池管理系统报文 0x64E，周期 1000 ms。";
+CM_ SG_ 1614 BCUCellU53 "蓄电池单体电压(53)";
+CM_ SG_ 1614 BCUCellU54 "蓄电池单体电压(54)";
+CM_ SG_ 1614 BCUCellU55 "蓄电池单体电压(55)";
+CM_ SG_ 1614 BCUCellU56 "蓄电池单体电压(56)";
+CM_ BO_ 1615 "EV460电池管理系统报文 0x64F，周期 1000 ms。";
+CM_ SG_ 1615 BCUCellU57 "蓄电池单体电压(57)";
+CM_ SG_ 1615 BCUCellU58 "蓄电池单体电压(58)";
+CM_ SG_ 1615 BCUCellU59 "蓄电池单体电压(59)";
+CM_ SG_ 1615 BCUCellU60 "蓄电池单体电压(60)";
+CM_ BO_ 1616 "EV460电池管理系统报文 0x650，周期 1000 ms。";
+CM_ SG_ 1616 BCUCellU61 "蓄电池单体电压(61)";
+CM_ SG_ 1616 BCUCellU62 "蓄电池单体电压(62)";
+CM_ SG_ 1616 BCUCellU63 "蓄电池单体电压(63)";
+CM_ SG_ 1616 BCUCellU64 "蓄电池单体电压(64)";
+CM_ BO_ 1617 "EV460电池管理系统报文 0x651，周期 1000 ms。";
+CM_ SG_ 1617 BCUCellU65 "蓄电池单体电压(65)";
+CM_ SG_ 1617 BCUCellU66 "蓄电池单体电压(66)";
+CM_ SG_ 1617 BCUCellU67 "蓄电池单体电压(67)";
+CM_ SG_ 1617 BCUCellU68 "蓄电池单体电压(68)";
+CM_ BO_ 1618 "EV460电池管理系统报文 0x652，周期 1000 ms。";
+CM_ SG_ 1618 BCUCellU69 "蓄电池单体电压(69)";
+CM_ SG_ 1618 BCUCellU70 "蓄电池单体电压(70)";
+CM_ SG_ 1618 BCUCellU71 "蓄电池单体电压(71)";
+CM_ SG_ 1618 BCUCellU72 "蓄电池单体电压(72)";
+CM_ BO_ 1619 "EV460电池管理系统报文 0x653，周期 1000 ms。";
+CM_ SG_ 1619 BCUCellU73 "蓄电池单体电压(73)";
+CM_ SG_ 1619 BCUCellU74 "蓄电池单体电压(74)";
+CM_ SG_ 1619 BCUCellU75 "蓄电池单体电压(75)";
+CM_ SG_ 1619 BCUCellU76 "蓄电池单体电压(76)";
+CM_ BO_ 1620 "EV460电池管理系统报文 0x654，周期 1000 ms。";
+CM_ SG_ 1620 BCUCellU77 "蓄电池单体电压(77)";
+CM_ SG_ 1620 BCUCellU78 "蓄电池单体电压(78)";
+CM_ SG_ 1620 BCUCellU79 "蓄电池单体电压(79)";
+CM_ SG_ 1620 BCUCellU80 "蓄电池单体电压(80)";
+CM_ BO_ 1621 "EV460电池管理系统报文 0x655，周期 1000 ms。";
+CM_ SG_ 1621 BCUCellU81 "蓄电池单体电压(81)";
+CM_ SG_ 1621 BCUCellU82 "蓄电池单体电压(82)";
+CM_ SG_ 1621 BCUCellU83 "蓄电池单体电压(83)";
+CM_ SG_ 1621 BCUCellU84 "蓄电池单体电压(84)";
+CM_ BO_ 1622 "EV460电池管理系统报文 0x656，周期 1000 ms。";
+CM_ SG_ 1622 BCUCellU85 "蓄电池单体电压(85)";
+CM_ SG_ 1622 BCUCellU86 "蓄电池单体电压(86)";
+CM_ SG_ 1622 BCUCellU87 "蓄电池单体电压(87)";
+CM_ SG_ 1622 BCUCellU88 "蓄电池单体电压(88)";
+CM_ BO_ 1623 "EV460电池管理系统报文 0x657，周期 1000 ms。";
+CM_ SG_ 1623 BCUCellU89 "蓄电池单体电压(89)";
+CM_ SG_ 1623 BCUCellU90 "蓄电池单体电压(90)";
+CM_ SG_ 1623 BCUCellU91 "蓄电池单体电压(91)";
+CM_ SG_ 1623 BCUCellU92 "蓄电池单体电压(92)";
+CM_ BO_ 1624 "EV460电池管理系统报文 0x658，周期 1000 ms。";
+CM_ SG_ 1624 BCUCellU93 "蓄电池单体电压(93)";
+CM_ SG_ 1624 BCUCellU94 "蓄电池单体电压(94)";
+CM_ SG_ 1624 BCUCellU95 "蓄电池单体电压(95)";
+CM_ SG_ 1624 BCUCellU96 "蓄电池单体电压(96)";
+CM_ BO_ 1653 "EV460电池管理系统报文 0x675，周期 1000 ms。";
+CM_ SG_ 1653 BCUModT1 "探针温度值1";
+CM_ SG_ 1653 BCUModT2 "探针温度值2";
+CM_ SG_ 1653 BCUModT3 "探针温度值3";
+CM_ SG_ 1653 BCUModT4 "探针温度值4";
+CM_ SG_ 1653 BCUModT5 "探针温度值5";
+CM_ SG_ 1653 BCUModT6 "探针温度值6";
+CM_ SG_ 1653 BCUModT7 "探针温度值7";
+CM_ SG_ 1653 BCUModT8 "探针温度值8";
+CM_ BO_ 1669 "EV460电池管理系统报文 0x685，周期 1000 ms。";
+CM_ SG_ 1669 BCUModT9 "探针温度值9";
+CM_ SG_ 1669 BCUModT10 "探针温度值10";
+CM_ SG_ 1669 BCUModT11 "探针温度值11";
+CM_ SG_ 1669 BCUModT12 "探针温度值12";
+CM_ SG_ 1669 BCUModT13 "探针温度值13";
+CM_ SG_ 1669 BCUModT14 "探针温度值14";
+CM_ SG_ 1669 BCUModT15 "探针温度值15";
+CM_ SG_ 1669 BCUModT16 "探针温度值16";
+CM_ BO_ 1685 "EV460电池管理系统报文 0x695，周期 1000 ms。";
+CM_ SG_ 1685 BCUModT17 "探针温度值17";
+CM_ SG_ 1685 BCUModT18 "探针温度值18";
+CM_ SG_ 1685 BCUModT19 "探针温度值19";
+CM_ SG_ 1685 BCUModT20 "探针温度值20";
+CM_ SG_ 1685 BCUModT21 "探针温度值21";
+CM_ SG_ 1685 BCUModT22 "探针温度值22";
+CM_ SG_ 1685 BCUModT23 "探针温度值23";
+CM_ SG_ 1685 BCUModT24 "探针温度值24";
+CM_ BO_ 1701 "EV460电池管理系统报文 0x6A5，周期 1000 ms。";
+CM_ SG_ 1701 BCUModT25 "探针温度值25";
+CM_ SG_ 1701 BCUModT26 "探针温度值26";
+CM_ SG_ 1701 BCUModT27 "探针温度值27";
+CM_ SG_ 1701 BCUModT28 "探针温度值28";
+CM_ SG_ 1701 BCUModT29 "探针温度值29";
+CM_ SG_ 1701 BCUModT30 "探针温度值30";
+CM_ SG_ 1701 BCUModT31 "探针温度值31";
+CM_ SG_ 1701 BCUModT32 "探针温度值32";
+
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+
+BA_ "GenMsgCycleTime" BO_ 389 10;
+BA_ "GenMsgCycleTime" BO_ 533 20;
+BA_ "GenMsgCycleTime" BO_ 565 100;
+BA_ "GenMsgCycleTime" BO_ 645 100;
+BA_ "GenMsgCycleTime" BO_ 773 100;
+BA_ "GenMsgCycleTime" BO_ 805 100;
+BA_ "GenMsgCycleTime" BO_ 1601 1000;
+BA_ "GenMsgCycleTime" BO_ 1602 1000;
+BA_ "GenMsgCycleTime" BO_ 1603 1000;
+BA_ "GenMsgCycleTime" BO_ 1604 1000;
+BA_ "GenMsgCycleTime" BO_ 1605 1000;
+BA_ "GenMsgCycleTime" BO_ 1606 1000;
+BA_ "GenMsgCycleTime" BO_ 1607 1000;
+BA_ "GenMsgCycleTime" BO_ 1608 1000;
+BA_ "GenMsgCycleTime" BO_ 1609 1000;
+BA_ "GenMsgCycleTime" BO_ 1610 1000;
+BA_ "GenMsgCycleTime" BO_ 1611 1000;
+BA_ "GenMsgCycleTime" BO_ 1612 1000;
+BA_ "GenMsgCycleTime" BO_ 1613 1000;
+BA_ "GenMsgCycleTime" BO_ 1614 1000;
+BA_ "GenMsgCycleTime" BO_ 1615 1000;
+BA_ "GenMsgCycleTime" BO_ 1616 1000;
+BA_ "GenMsgCycleTime" BO_ 1617 1000;
+BA_ "GenMsgCycleTime" BO_ 1618 1000;
+BA_ "GenMsgCycleTime" BO_ 1619 1000;
+BA_ "GenMsgCycleTime" BO_ 1620 1000;
+BA_ "GenMsgCycleTime" BO_ 1621 1000;
+BA_ "GenMsgCycleTime" BO_ 1622 1000;
+BA_ "GenMsgCycleTime" BO_ 1623 1000;
+BA_ "GenMsgCycleTime" BO_ 1624 1000;
+BA_ "GenMsgCycleTime" BO_ 1653 1000;
+BA_ "GenMsgCycleTime" BO_ 1669 1000;
+BA_ "GenMsgCycleTime" BO_ 1685 1000;
+BA_ "GenMsgCycleTime" BO_ 1701 1000;
+

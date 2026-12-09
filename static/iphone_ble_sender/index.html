@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>V-SHIELD 手机蓝牙发送端</title>
+  <style>
+    :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { background:#081522; color:#e5f6ff; margin:0; padding:18px; }
+    main { max-width:620px; margin:auto; }
+    h1 {font-size:1.4rem} p {color:#a7bfcc;line-height:1.5}
+    section {background:#102538;border:1px solid #28506a;border-radius:12px;padding:16px;margin:14px 0}
+    button,input,select {font:inherit;border-radius:8px;padding:11px;box-sizing:border-box}
+    button {background:#08adc2;border:0;color:#03212b;font-weight:700;margin:5px 5px 5px 0}
+    button.secondary {background:#2b4356;color:#e5f6ff} button:disabled {opacity:.45}
+    input,select {background:#081522;border:1px solid #527087;color:#e5f6ff;width:100%;margin:5px 0 10px}
+    label {display:block;font-size:.9rem;color:#b6d5e2}
+    #log {white-space:pre-wrap;overflow-wrap:anywhere;max-height:310px;overflow:auto;font:12px/1.5 ui-monospace,monospace}
+    .good {color:#54e3aa}.bad{color:#ff8585}
+  </style>
+</head>
+<body><main>
+  <h1>V-SHIELD 手机蓝牙发送端</h1>
+  <p>请用 iPhone 的 Bluefy 打开此 HTTPS 页面。每次只让一台手机连接模组 B；采集标签仅保存在本页，不写入蓝牙报文。</p>
+  <section>
+    <label>本次采集标签（只在手机界面显示）<input id="label" placeholder="例如：手机 1 / 合法样本"></label>
+    <div id="status">尚未连接</div>
+    <button id="connect">选择并连接模组</button><button id="disconnect" class="secondary" disabled>断开</button>
+  </section>
+  <section>
+    <label>发送间隔（秒）<input id="interval" type="number" min="0.5" max="30" step="0.1" value="2"></label>
+    <label>测试模式<select id="mode"><option value="normal">仅正常报文（适合物理层对照采集）</option><option value="replace">每 10 帧替换 1 条异常报文</option></select></label>
+    <button id="start" disabled>开始连续发送</button><button id="stop" class="secondary" disabled>暂停发送</button>
+    <label>手动报文内容<input id="manual" value="S32K344_HELLO_01"></label>
+    <button id="send" class="secondary" disabled>发送一次</button>
+    <div id="count">发送 0 · K3 确认 0 · 未确认 0</div>
+  </section>
+  <section><strong>云端下发消息</strong><div id="message">暂无</div></section>
+  <section><strong>运行记录</strong><br><button id="copylog" class="secondary">复制记录</button><div id="log"></div></section>
+  <p>发送依赖浏览器保持前台。网页关闭、锁屏或切换 App 后，定时发送和对时可能暂停。</p>
+</main>
+<script>
+'use strict';
+const SERVICE = '00001000-0000-1000-8000-00805f9b34fb';
+const WRITE = '00001001-0000-1000-8000-00805f9b34fb';
+const NOTIFY = '00001002-0000-1000-8000-00805f9b34fb';
+const $ = id => document.getElementById(id);
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+let device, writeChar, notifyChar, connected = false, enabled = false;
+let seq = 0, normalCounter = 0, abnormalCounter = 0, acknowledged = 0, unconfirmed = 0;
+let syncId = 0, buffer = '', sendTimer, retryTimer, writeQueue = Promise.resolve();
+const pending = new Map();
+function log(s) { const d = $('log'); d.textContent = `${new Date().toLocaleTimeString()} ${s}\n` + d.textContent.slice(0, 8000); }
+function crc16(bytes) {
+  let crc = 0xffff;
+  for (const b of bytes) { crc ^= b << 8; for (let i=0;i<8;i++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff; }
+  return crc;
+}
+const hex4 = n => n.toString(16).toUpperCase().padStart(4, '0');
+function checkedFrame(body) { return `${body}|${hex4(crc16(encoder.encode(body)))}#`; }
+function validPipe(frame) {
+  if (!frame.endsWith('#') || frame.length > 256) return false;
+  const s = frame.slice(0,-1), cut = s.lastIndexOf('|');
+  return cut > 0 && /^[0-9A-F]{4}$/.test(s.slice(cut+1)) && hex4(crc16(encoder.encode(s.slice(0,cut)))) === s.slice(cut+1);
+}
+function refresh() {
+  $('status').textContent = connected ? `已连接：${device.name || '蓝牙模组'}` : '尚未连接';
+  $('status').className = connected ? 'good' : 'bad';
+  $('connect').disabled = connected; $('disconnect').disabled = !connected;
+  $('start').disabled = !connected || enabled; $('stop').disabled = !connected || !enabled;
+  $('send').disabled = !connected;
+  $('count').textContent = `发送 ${seq} · K3 确认 ${acknowledged} · 未确认 ${unconfirmed}`;
+}
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+async function writeBytes(bytes) {
+  if (!connected || !writeChar) throw new Error('蓝牙尚未连接');
+  for (let i=0;i<bytes.length;i+=20) {
+    const part = bytes.slice(i,i+20);
+    if (writeChar.properties.write && writeChar.writeValueWithResponse) await writeChar.writeValueWithResponse(part);
+    else if (writeChar.properties.writeWithoutResponse && writeChar.writeValueWithoutResponse) await writeChar.writeValueWithoutResponse(part);
+    else await writeChar.writeValue(part);
+    if (i+20 < bytes.length) await sleep(80);
+  }
+}
+function queueWrite(s) {
+  const action = writeQueue.catch(() => {}).then(() => writeBytes(encoder.encode(s)));
+  writeQueue = action;
+  return action;
+}
+function telemetry(text) {
+  if (!/^[\x20-\x7E]{1,100}$/.test(text) || text.includes('#')) throw new Error('报文须为 1–100 个 ASCII 字符，且不能包含 #');
+  seq = (seq + 1) >>> 0;
+  const tick = Math.max(1, Math.floor(performance.now()*1000));
+  const body = `${text};SEQ=${seq};TICK_US=${tick};SYNC_ID=${syncId}`;
+  const crc = hex4(crc16(encoder.encode(body)));
+  return {key:`${seq}:${crc}`, wire:`${body};CRC=${crc}#`, seq};
+}
+async function sendTelemetry(text) {
+  const frame = telemetry(text);
+  pending.set(frame.key, {wire:frame.wire, tries:1, at:Date.now()});
+  try { await queueWrite(frame.wire); log(`TX ${frame.seq} ${text}`); refresh(); }
+  catch(e) { pending.delete(frame.key); log(`发送失败：${e.message}`); throw e; }
+}
+function b64url(bytes) { return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function fromB64url(s) { const binary=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)); return Uint8Array.from(binary,c=>c.charCodeAt(0)); }
+function syncReply(frame, receivedUs) {
+  if (!frame.startsWith('BTSYNC|2|Q|') || !frame.endsWith('#')) return null;
+  const request=fromB64url(frame.slice(11,-1));
+  if (request.length !== 14) throw new Error('对时请求长度不正确');
+  const prefix=encoder.encode('BTSYNC|2|Q|');
+  const checked=new Uint8Array(prefix.length+12);
+  checked.set(prefix); checked.set(request.slice(0,12),prefix.length);
+  if (crc16(checked)!==((request[12]<<8)|request[13])) throw new Error('对时请求 CRC 不正确');
+  const q=new DataView(request.buffer,request.byteOffset,request.byteLength);
+  const id=q.getUint32(0,false);
+  if (!id || !q.getBigUint64(4,false)) throw new Error('对时请求参数不正确');
+  syncId=id;
+  const sentUs=Math.max(receivedUs,Math.floor(performance.now()*1000));
+  const payload=new Uint8Array(18), out=new DataView(payload.buffer);
+  out.setUint32(0,id,false); out.setBigUint64(4,BigInt(receivedUs),false);
+  out.setUint32(12,sentUs-receivedUs,false);
+  const responsePrefix=encoder.encode('BTSYNC|2|R|');
+  const check=new Uint8Array(responsePrefix.length+16);
+  check.set(responsePrefix); check.set(payload.slice(0,16),responsePrefix.length);
+  out.setUint16(16,crc16(check),false);
+  return `BTSYNC|2|R|${b64url(payload)}#`;
+}
+async function handleFrame(frame, receivedUs) {
+  if (frame.startsWith('BTSYNC|2|Q|')) {
+    const reply=syncReply(frame,receivedUs);
+    if(reply) { await queueWrite(reply); log(`对时响应 SYNC_ID=${syncId}`); }
+    return;
+  }
+  if (!validPipe(frame)) return log(`忽略 CRC 错误或不完整通知：${frame.slice(0,70)}`);
+  const f = frame.slice(0,-1).split('|');
+  if (f[0] === 'BTDATA' && f[1] === '1' && f[3] === 'ACK') {
+    const key = `${Number(f[2])}:${f[4]}`;
+    if (pending.delete(key)) { acknowledged++; log(`K3 已确认 SEQ=${f[2]}`); refresh(); }
+    return;
+  }
+  if (f[0] === 'BTCTL' && f[1] === '1' && f.length === 8 && f[3] === 'SET_TX' && /^(ON|OFF)$/.test(f[4]) && /^[0-9A-F]{16}$/.test(f[6])) {
+    enabled = f[4] === 'ON';
+    refresh(); log(`云端控制：${f[4]}`);
+    await queueWrite(checkedFrame(`BTACK|1|${f[2]}|APPLIED|${f[4]}|${f[6]}`));
+    if (enabled && !sendTimer) startLoop();
+    return;
+  }
+  if (f[0] === 'BTMSG' && f[1] === '1' && f.length === 7 && /^[0-9A-F]{2,128}$/.test(f[3]) && f[3].length % 2 === 0 && /^[0-9A-F]{16}$/.test(f[5])) {
+    const raw = Uint8Array.from(f[3].match(/../g), h => parseInt(h,16));
+    const msg = new TextDecoder('utf-8',{fatal:true}).decode(raw);
+    if (/[\x00\r\n]/.test(msg)) return;
+    $('message').textContent = msg; log(`云端消息：${msg}`);
+    await queueWrite(checkedFrame(`BTMSGACK|1|${f[2]}|RECEIVED|${f[5]}`));
+  }
+}
+function onNotify(event) {
+  const v = event.target.value;
+  const data = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  buffer += decoder.decode(data);
+  if (buffer.length > 512) buffer = '';
+  let i;
+  while ((i = buffer.indexOf('#')) >= 0) {
+    const frame = buffer.slice(0,i+1); buffer = buffer.slice(i+1);
+    handleFrame(frame,Math.floor(performance.now()*1000)).catch(e => log(`通知处理失败：${e.message}`));
+  }
+}
+function stopSending(closeSession=false) {
+  enabled = false;
+  if (closeSession) { clearInterval(sendTimer); clearInterval(retryTimer); sendTimer = retryTimer = undefined; }
+  refresh();
+}
+async function sendNext() {
+  if (!connected || !enabled) return;
+  normalCounter++;
+  let text = `S32K344_HELLO_${String((normalCounter-1)%99+1).padStart(2,'0')}`;
+  if ($('mode').value === 'replace' && (normalCounter-1)%10+1 === 5) {
+    abnormalCounter++; text = `S32K344_ABNORMAL_${String(abnormalCounter).padStart(4,'0')};TYPE=BLE_ATTACK;LEVEL=HIGH`;
+  }
+  await sendTelemetry(text);
+}
+async function retryPending() {
+  if (!connected || !enabled) return;
+  for (const [key,p] of pending) {
+    if (Date.now()-p.at < 2500) continue;
+    if (p.tries >= 3) { pending.delete(key); unconfirmed++; log(`K3 未确认 ${key}`); refresh(); continue; }
+    p.tries++; p.at=Date.now();
+    try { await queueWrite(p.wire); log(`重发 ${key} 第 ${p.tries}/3 次`); } catch(e) {log(`重发失败：${e.message}`);}
+  }
+}
+function disconnected() { stopSending(true); connected=false; device=writeChar=notifyChar=undefined; pending.clear(); log('蓝牙已断开'); refresh(); }
+$('connect').onclick = async () => {
+  if (!navigator.bluetooth) return log('此浏览器没有 Web Bluetooth；请用 Bluefy 打开 HTTPS 页面');
+  try {
+    device = await navigator.bluetooth.requestDevice({filters:[{services:[SERVICE]}],optionalServices:[SERVICE]});
+    device.addEventListener('gattserverdisconnected', disconnected);
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE);
+    writeChar = await service.getCharacteristic(WRITE);
+    notifyChar = await service.getCharacteristic(NOTIFY);
+    notifyChar.addEventListener('characteristicvaluechanged', onNotify);
+    await notifyChar.startNotifications();
+    connected=true; log(`已连接并订阅通知：${device.name || device.id}`); refresh();
+  } catch(e) { log(`连接失败：${e.message}`); if(device?.gatt?.connected) device.gatt.disconnect(); else disconnected(); }
+};
+$('disconnect').onclick = () => { if(device?.gatt?.connected) device.gatt.disconnect(); else disconnected(); };
+function startLoop() {
+  if (!connected) return;
+  enabled=true; clearInterval(sendTimer); clearInterval(retryTimer); refresh();
+  const seconds=Math.max(0.5,Math.min(30,Number($('interval').value)||2));
+  log(`开始采集：${$('label').value.trim() || '未命名手机'}；间隔 ${seconds} 秒；模式 ${$('mode').value}（标签仅在本地记录）`);
+  sendNext().catch(e=>log(e.message));
+  sendTimer=setInterval(()=>sendNext().catch(e=>log(e.message)),seconds*1000);
+  retryTimer=setInterval(()=>retryPending().catch(e=>log(e.message)),500);
+}
+$('start').onclick = startLoop;
+$('stop').onclick=()=>{stopSending();log('已暂停发送');};
+$('send').onclick=()=>sendTelemetry($('manual').value.trim()).catch(e=>log(e.message));
+$('copylog').onclick=async()=>{try{await navigator.clipboard.writeText($('log').textContent);log('记录已复制');}catch(e){log(`复制失败：${e.message}`);}};
+refresh();
+</script></body></html>

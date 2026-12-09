@@ -1,0 +1,346 @@
+VERSION "EV460 TMS CAN - converted from Excel"
+
+NS_ :
+    NS_DESC_
+    CM_
+    BA_DEF_
+    BA_DEF_DEF_
+    BA_
+    VAL_
+
+BS_:
+
+BU_: AC COMPRESSOR GW TMS TMS1 TMS2 VCU
+
+BO_ 760 GW_2F8: 8 GW
+ SG_ HU_IonizerReq : 23|2@0+ (1,0) [0|3] "" TMS
+
+BO_ 761 GW_2F9: 8 GW
+ SG_ HU_FrontAUTOACOnReq : 7|2@0+ (1,0) [0|3] "" TMS
+ SG_ HU_FrontACOffReq : 5|2@0+ (1,0) [0|3] "" TMS
+ SG_ HU_ACDEFAdjustReq : 3|2@0+ (1,0) [0|3] "" TMS
+ SG_ HU_ACLEFTempAdjustValueReq : 13|6@0+ (1,0) [0|63] "" TMS
+ SG_ HU_ACFrontModeAdjustReq : 18|3@0+ (1,0) [0|5] "" TMS
+ SG_ HU_ACFanAdjustValueReq : 23|4@0+ (1,0) [0|10] "" TMS
+ SG_ HU_ACReq : 35|2@0+ (1,0) [0|3] "" TMS
+ SG_ HU_CirculationModeReq : 38|3@0+ (1,0) [0|7] "" TMS
+
+BO_ 634 GW_27A: 8 GW
+ SG_ BCUBattTarget : 15|8@0+ (1,-40) [-40|125] "degC" TMS
+ SG_ BCUBattIntrHeatReq : 18|2@0+ (1,0) [0|3] "" TMS
+ SG_ IPUDcCrrt : 33|14@0+ (0.1,-800) [-800|800] "A" TMS
+
+BO_ 690 GW_2B2: 8 GW
+ SG_ VCUPlugConnectLamp : 45|1@0+ (1,0) [0|1] "" TMS
+ SG_ VCUSOCODisp : 63|7@0+ (1,0) [0|100] "%" TMS
+
+BO_ 801 GW_321: 8 GW
+ SG_ BCUMaxBattT : 7|8@0+ (1,-40) [-40|125] "degC" TMS
+ SG_ BCUMinBattT : 15|8@0+ (1,-40) [-40|125] "degC" TMS
+ SG_ OBCT : 31|8@0+ (1,-40) [-40|120] "degC" TMS
+ SG_ DCDCT : 39|8@0+ (1,-40) [-40|120] "degC" TMS
+ SG_ MotStartT : 47|8@0+ (1,-50) [-50|200] "degC" TMS
+ SG_ IpuIgbtT : 55|8@0+ (1,-50) [-50|200] "degC" TMS
+ SG_ IpuT : 63|8@0+ (1,-50) [-50|200] "degC" TMS
+
+BO_ 775 GW_307: 8 GW
+ SG_ VCUBattChrgErr : 35|1@0+ (1,0) [0|1] "" TMS
+
+BO_ 674 GW_2A2: 8 GW
+ SG_ TmsPwrLimMax : 7|8@0+ (50,0) [0|7000] "W" TMS
+ SG_ VCUChrgsts : 15|3@0+ (1,0) [0|4] "" TMS
+ SG_ TmsOperModeReq : 12|3@0+ (1,0) [0|4] "" TMS
+ SG_ TmsPwrLimMin : 8|8@0+ (50,0) [0|7000] "W" TMS
+
+BO_ 800 GW_320: 8 GW
+ SG_ ESP_VehicleSpeedValid : 14|1@0+ (1,0) [0|1] "" TMS
+ SG_ ESP_VehicleSpeed : 12|13@0+ (0.0563,0) [0|360] "km/h" TMS
+
+BO_ 816 AC_330: 8 AC
+ SG_ AC_FrReqWindLevel : 31|4@0+ (1,0) [0|8] "" TMS
+ SG_ AC_AC_Req : 55|1@0+ (1,0) [0|1] "" TMS
+ SG_ AC_RearDefrosterSwitch : 7|1@0+ (1,0) [0|1] "" TMS
+ SG_ AC_SystemFailureFlag : 6|1@0+ (1,0) [0|1] "" TMS
+ SG_ AC_FrontDefrosterSwitch : 4|1@0+ (1,0) [0|1] "" TMS
+
+BO_ 832 AC_340: 8 AC
+ SG_ AC_FrBlowType : 2|3@0+ (1,0) [0|4] "" TMS
+ SG_ AC_DriverReqTemp : 25|5@0+ (0.5,17.5) [18|32] "degC" TMS
+ SG_ AC_RecycleType : 41|2@0+ (1,0) [0|3] "" TMS
+ SG_ AC_PlasmaSt : 53|1@0+ (1,0) [0|1] "" TMS
+
+BO_ 584 CompFeedBackInfo_248: 8 COMPRESSOR
+ SG_ CompSpeed : 0|16@1+ (1,0) [0|65534] "rpm" TMS
+ SG_ CompSts : 24|8@1+ (1,0) [0|3] "" TMS
+ SG_ CompFaultCode : 32|8@1+ (1,0) [0|254] "" TMS
+ SG_ CompRunCurrent : 48|8@1+ (0.1,0) [0|25.4] "A" TMS
+ SG_ CompInputDCVoltage : 56|8@1+ (4,0) [0|1016] "V" TMS
+
+BO_ 568 TMSControlCompInfo_238: 8 TMS
+ SG_ CompSpeedTarget : 0|16@1+ (1,0) [0|65534] "rpm" COMPRESSOR
+ SG_ CompPwrLimMax : 16|8@1+ (0.1,0) [0|25.4] "kW" COMPRESSOR
+ SG_ CompEnable : 24|8@1+ (1,0) [0|255] "" COMPRESSOR
+
+BO_ 804 TMS_324: 8 TMS
+ SG_ PTC_Current : 7|8@0+ (1,0) [0|255] "A" GW
+ SG_ Motor_Temp_out : 15|8@0+ (1,-40) [-40|120] "degC" GW
+ SG_ TMSPwrMaxReq : 23|8@0+ (100,0) [0|7000] "W" GW
+ SG_ BattT_out : 31|8@0+ (1,-40) [-40|120] "degC" GW
+ SG_ TMSPwrMinReq : 55|8@0+ (100,0) [0|7000] "W" GW
+ SG_ PTCPwrAct : 63|8@0+ (100,0) [0|7000] "W" GW
+
+BO_ 812 TMS_32C: 8 TMS
+ SG_ PTCOutWtr : 7|8@0+ (1,-40) [-40|120] "degC" GW
+ SG_ ACPre : 15|12@0+ (0.01,0) [0|40.94] "MPa" GW
+ SG_ TMSOperMod : 19|3@0+ (1,0) [0|5] "" GW
+ SG_ PTC_pump_Actv : 16|1@0+ (1,0) [0|1] "" GW
+ SG_ Compressor_speedReq : 31|8@0+ (50,0) [0|8000] "rpm" GW
+ SG_ BpumpActv : 39|1@0+ (1,0) [0|1] "" GW
+ SG_ BCoolActv : 38|1@0+ (1,0) [0|1] "" GW
+ SG_ BattCoolngLoopSts : 37|2@0+ (1,0) [0|3] "" GW
+ SG_ MotCoolngLoopSts : 35|2@0+ (1,0) [0|3] "" GW
+ SG_ MpumpActv : 33|1@0+ (1,0) [0|1] "" GW
+ SG_ WarmLoopSts : 45|2@0+ (1,0) [0|3] "" GW
+ SG_ TMSPwrAct : 41|10@0+ (20,0) [0|7000] "W" GW
+ SG_ ACP_Power_Limit : 63|8@0+ (100,0) [0|7000] "W" GW
+
+BO_ 813 TMS_32D: 8 TMS
+ SG_ BattWarmLoopSts : 7|2@0+ (1,0) [0|3] "" GW
+ SG_ BattWrmSts : 5|1@0+ (1,0) [0|1] "" GW
+ SG_ CoolingfanSts : 4|2@0+ (1,0) [0|3] "" GW
+ SG_ BattWrmWtrVlvOpenVal : 2|8@0+ (1,0) [0|100] "%" GW
+
+BO_ 577 TMS1_241: 8 TMS1
+ SG_ ModelWindMotorReq : 1|2@0+ (1,0) [0|3] "" TMS2
+ SG_ RecycleWindMotorReq : 9|2@0+ (1,0) [0|3] "" TMS2
+ SG_ HybridWindMotorReq : 17|2@0+ (1,0) [0|3] "" TMS2
+ SG_ TMS1_Counter : 27|4@0+ (1,0) [0|15] "" TMS2
+
+BO_ 578 TMS2_242: 8 TMS2
+ SG_ ModelWindMotorFeedBackVol : 7|8@0+ (0.1,0) [0|25.4] "V" TMS1
+ SG_ RecyclelWindMotorFeedBackVol : 15|8@0+ (0.1,0) [0|25.4] "V" TMS1
+ SG_ HybridWindMotorFeedBackVol : 23|8@0+ (0.1,0) [0|255] "V" TMS1
+ SG_ TMS2_Counter : 27|4@0+ (1,0) [0|15] "" TMS1
+
+BO_ 719 FeedBackInfo_2CF: 8 TMS1
+ SG_ Amb_TempSensorErrSta : 0|1@0+ (1,0) [0|1] "" VCU
+ SG_ InCar_TempSensorErrSta : 1|1@0+ (1,0) [0|1] "" VCU
+ SG_ Chiller_TempSensorErrSta : 2|1@0+ (1,0) [0|1] "" VCU
+ SG_ PT1_SensorErrSta : 3|1@0+ (1,0) [0|1] "" VCU
+ SG_ PT2_SensorErrSta : 4|1@0+ (1,0) [0|1] "" VCU
+ SG_ PT3_SensorErrSta : 5|1@0+ (1,0) [0|1] "" VCU
+ SG_ Evap_TempSensorErrSta : 7|1@0+ (1,0) [0|1] "" VCU
+ SG_ Hybrid_MotorErrSta : 8|1@0+ (1,0) [0|1] "" VCU
+ SG_ Recycle_MotorErrSta : 9|1@0+ (1,0) [0|1] "" VCU
+ SG_ Mode_MotorErrSta : 12|1@0+ (1,0) [0|1] "" VCU
+ SG_ Blower_ErrSta : 15|1@0+ (1,0) [0|1] "" VCU
+ SG_ CondFan_ErrSta : 16|1@0+ (1,0) [0|1] "" VCU
+ SG_ HVCoolingPump_ErrSta : 17|1@0+ (1,0) [0|1] "" VCU
+ SG_ Exv1_ErrSta : 23|4@0+ (1,0) [0|6] "" VCU
+ SG_ Exv2_ErrSta : 27|4@0+ (1,0) [0|6] "" VCU
+ SG_ Exv3_ErrSta : 31|4@0+ (1,0) [0|6] "" VCU
+ SG_ BattPump_ErrSta : 35|4@0+ (1,0) [0|5] "" VCU
+ SG_ MotorPump_ErrSta : 39|4@0+ (1,0) [0|5] "" VCU
+ SG_ PTC_ErrSta : 43|4@0+ (1,0) [0|2] "" VCU
+ SG_ Comp_CompressorErrSta : 47|4@0+ (1,0) [0|8] "" VCU
+
+CM_ BO_ 760 "TMS接收报文；GW -> TMS；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 760 HU_IonizerReq "离子发生器控制信号(空调除湿请求)；初始值: 0x00/ 0；值描述: 0x0:NoReq; 0x1:IonizerOn; 0x2:IonizerOff; 0x3:Ionizer_Req;；路线标志: B_GW_2F8；备注: 0x0:NoReq;0x1:IonizerOn;用于语音控制 0x2:IonizerOff;0x3:Ionizer_Req;用于HU软件开关触屏控制";
+CM_ BO_ 761 "TMS接收报文；GW -> TMS；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 761 HU_FrontAUTOACOnReq "前排空调自动模式开启请求信号；初始值: 0x00/ 0；值描述: 0x0:NoReq; 0x1:Req; 0x2:reserved; 0x3:invalid;；路线标志: I_HU_2F9；备注: GW转发报文";
+CM_ SG_ 761 HU_FrontACOffReq "前排空调关闭请求信号；初始值: 0x00/ 0；值描述: 0x0:NoReq; 0x1:Req; 0x2:reserved; 0x3:invalid;；路线标志: I_HU_2F9；备注: GW转发报文";
+CM_ SG_ 761 HU_ACDEFAdjustReq "前除霜模式设定请求信号；初始值: 0x00/ 0；值描述: 0x0:NoReq; 0x1:Off; 0x2:On; 0x3:DEF;；路线标志: I_HU_2F9；备注: GW转发报文";
+CM_ SG_ 761 HU_ACLEFTempAdjustValueReq "主驾模式设定请求信号；初始值: 0x00/ 0；值描述: 0x0:NoReq; 0x1:LO; 0x2-0x1E:18~32℃; 0x1F:HI; 0x20:UP Req; 0x21:Dowm Req; 0x22~0x3F:Reserved;；路线标志: I_HU_2F9；备注: GW转发报文";
+CM_ SG_ 761 HU_ACFrontModeAdjustReq "出风模式设定请求信号；初始值: 0x00/ 0；值描述: 0x0:NoReq; 0x1:FACE; 0x2:BNAL; 0x3:FOOT; 0x4:FNAD; 0x5:MODE; 0x06-0x07:reserve;；路线标志: I_HU_2F9；备注: GW转发报文";
+CM_ SG_ 761 HU_ACFanAdjustValueReq "风量设定请求信号；初始值: 0x00/ 0；值描述: 0x0:NoReq; 0x1-0x08:LEVEL|1-8; 0x9:UP Req; 0xA:DOWN Req; 0xB-0xF:reserve;；路线标志: I_HU_2F9；备注: GW转发报文";
+CM_ SG_ 761 HU_ACReq "AC设定请求信号；初始值: 0x00/ 0；值描述: 0x0:NoReq; 0x1:Req; 0x2:reserved; 0x3:Invalid;；路线标志: I_HU_2F9；备注: GW转发报文";
+CM_ SG_ 761 HU_CirculationModeReq "循环模式设定请求信号；初始值: 0x00/ 0；值描述: 0x0:NoReq; 0x1:REC; 0x2:FRS; 0x3:AUTO RNAF; 0x04:RECNAFRS; 0x05~0x07:Reserved;；路线标志: I_HU_2F9；备注: GW转发报文；源表Motorola MSB/LSB颠倒，DBC按MSB=38, length=3生成";
+CM_ BO_ 634 "TMS接收报文；GW -> TMS；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 634 BCUBattTarget "电池加热/冷却目标温度；初始值: 0x00/ 0；路线标志: N_BCU_345；备注: 新增";
+CM_ SG_ 634 BCUBattIntrHeatReq "电池内部热管理模式请求；初始值: 0x00/ 0；值描述: 0x0:Not heat and cool; 0x1:Only heat; 0x2:heat; 0x3:cool;；路线标志: N_BCU_325；备注: 新增";
+CM_ SG_ 634 IPUDcCrrt "IPU直流侧电流；初始值: 0x1F40；路线标志: N_EDS_263；备注: /";
+CM_ BO_ 690 "TMS接收报文；GW -> TMS；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 690 VCUPlugConnectLamp "充电线连接指示灯；初始值: 0x00/ 0；值描述: 0x0:OFF; 0x1:On;；路线标志: N_VCU_261；备注: /";
+CM_ SG_ 690 VCUSOCODisp "电池显示SOC；初始值: 0x00/ 0；路线标志: N_VCU_191；备注: /";
+CM_ BO_ 801 "TMS接收报文；GW -> TMS；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 801 BCUMaxBattT "电池最高温度；初始值: 0x3C；路线标志: N_BCU_325；备注: /";
+CM_ SG_ 801 BCUMinBattT "电池最低温度；初始值: 0x3C；路线标志: N_BCU_325；备注: /";
+CM_ SG_ 801 OBCT "充电机温度；初始值: 0x3C；路线标志: N_PDU_349；备注: /";
+CM_ SG_ 801 DCDCT "DCDC温度；初始值: 0x3C；路线标志: N_PDU_299；备注: /";
+CM_ SG_ 801 MotStartT "电机定子温度信号；初始值: 0x46；路线标志: N_EDS_223；备注: /";
+CM_ SG_ 801 IpuIgbtT "逆变器IGBT模块温度；初始值: 0x46；路线标志: N_EDS_223；备注: /";
+CM_ SG_ 801 IpuT "IPU温度；初始值: 0x46；路线标志: N_EDS_223；备注: /";
+CM_ BO_ 775 "TMS接收报文；GW -> TMS；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 775 VCUBattChrgErr "蓄电池充电故障；初始值: 0x00/ 0；值描述: 0x0:OFF; 0x1:On;；路线标志: N_VCU_307；备注: 报文转发";
+CM_ BO_ 674 "TMS接收报文；GW -> TMS；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 674 TmsPwrLimMax "热管理舒适性允许消耗功率；初始值: 0x00/0；路线标志: N_VCU_2A2；备注: 报文转发";
+CM_ SG_ 674 VCUChrgsts "充电状态；初始值: 0x00/0；值描述: 0x0:没有充电； 0x1:正在交流充电； 0x2：正在直流充电； 0x3:充电结束； 0x4:故障状态；；路线标志: N_VCU_2A2；备注: 报文转发";
+CM_ SG_ 674 TmsOperModeReq "TMS工作模式请求；初始值: 0x00/0；值描述: 0x0:Initializing； 0x1:Standby；；路线标志: N_VCU_2A2；备注: 报文转发";
+CM_ SG_ 674 TmsPwrLimMin "热管理安全性允许消耗功率；初始值: 0x00/0；路线标志: N_VCU_2A2；备注: 报文转发";
+CM_ BO_ 800 "TMS接收报文；GW -> TMS；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 800 ESP_VehicleSpeedValid "车速有效；初始值: 0x01；值描述: 0x0:Valid; 0x1:Invalid;；路线标志: P_EPBi_218；备注: /";
+CM_ SG_ 800 ESP_VehicleSpeed "车速信号；初始值: 0x1FFF；值描述: 0x0~0x1900:0~360km/h; 0x1901~0x1FFE:Reserved; 0x1FFF:Invalid;；路线标志: P_EPBi_218；备注: /";
+CM_ BO_ 816 "TMS接收报文；AC -> TMS；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 816 AC_FrReqWindLevel "前排风量调节；值描述: 0x00：OFF; 0x01~0x8：1~8 LEVEL： 0x9~0xE：Reserved； 0xF：Invalid;；路线标志: N_GW_330 I_GW_330";
+CM_ SG_ 816 AC_AC_Req "AC请求信号；初始值: 0x0；值描述: 0x0:Off; 0x1:On;；路线标志: N_GW_330 I_GW_330";
+CM_ SG_ 816 AC_RearDefrosterSwitch "后除霜开关；初始值: 0x0；值描述: 0x0:Off; 0x1:On;；路线标志: N_GW_330 I_GW_330";
+CM_ SG_ 816 AC_SystemFailureFlag "AC系统故障；初始值: 0x0；值描述: 0x0:Not Failure; 0x1:Failure;；路线标志: N_GW_330 I_GW_330";
+CM_ SG_ 816 AC_FrontDefrosterSwitch "前除霜信号；初始值: 0x0；值描述: 0x0:Inactive; 0x1:Active;；路线标志: N_GW_330 I_GW_330";
+CM_ BO_ 832 "TMS接收报文；AC -> TMS；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 832 AC_FrBlowType "前吹风模式；值描述: 0x0:Blow Face; 0x1:Blow Face/Blow Feet; 0x2:Blow Feet; 0x3:Blow Feet/Defroster; 0x4:Defroster; 0x5~0x06:Reserved;；路线标志: N_GW_340 I_GW_340";
+CM_ SG_ 832 AC_DriverReqTemp "驾驶员温度调节自动；值描述: 0x00：LO; 0x01~0x1D：18~32℃： 0x1E：HI； 0x1F：Invalid;；路线标志: N_GW_340 I_GW_340";
+CM_ SG_ 832 AC_RecycleType "内外循环模式；值描述: 0x0:Recycle; 0x1:On;Fresh; 0x2:Error:AUTO Recycle； 0x3:error；路线标志: N_GW_340 I_GW_340";
+CM_ SG_ 832 AC_PlasmaSt "等离子发生器状态；初始值: 0x0；值描述: 0x0:Inactive; 0x1:Active;；路线标志: N_GW_340 I_GW_340；备注: LEVEL3";
+CM_ BO_ 584 "压缩机相关报文；COMPRESSOR -> TMS；发送方式 P；周期 100 ms；Intel 编码";
+CM_ SG_ 584 CompSpeed "压缩机转速；初始值: 0x00/0；备注: /";
+CM_ SG_ 584 CompSts "压缩机状态；初始值: 0x00/0；值描述: 0x0:Off;停机; 0x1:On;运行; 0x3:Error:故障；；备注: /";
+CM_ SG_ 584 CompFaultCode "压缩机故障码；初始值: 0x00/0；值描述: 0x00：No Error：无错误 0x01：Over Current：过流 0x02：Over Voltage：运行过压 0x04：Under Voltage：运行欠压 0x08：Standby over voltage：待机过压 0x10：Standby under voltage：待机欠压 0x20：Communication Error：通信故障 0x40：Over Current Drop Frequency：过流降频 0x80：Over Power Drop Frequency：速度异常；备注: /";
+CM_ SG_ 584 CompRunCurrent "压缩机运行电流；初始值: 0x00/0";
+CM_ SG_ 584 CompInputDCVoltage "压缩机控制器的直流电压；初始值: 0x00/0；源表Intel端点MSB=53与LSB=56, length=8不一致，DBC按LSB=56生成";
+CM_ BO_ 568 "压缩机相关报文；TMS -> COMPRESSOR；发送方式 P；周期 100 ms；Intel 编码";
+CM_ SG_ 568 CompSpeedTarget "压缩机目标转速；初始值: 0x00/0；备注: /";
+CM_ SG_ 568 CompPwrLimMax "最大允许压缩机消耗功率；初始值: 0x00/0；备注: /";
+CM_ SG_ 568 CompEnable "压缩机开关命令；初始值: 0x00/0；值描述: 0x0:Off; 0x1:On;；备注: /";
+CM_ BO_ 804 "TMS发送报文；TMS -> GW；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 804 PTC_Current "电加热器工作电流；初始值: 0x00/ 0；路线标志: N_GW_324";
+CM_ SG_ 804 Motor_Temp_out "电机入水口温度；初始值: 0x3C；路线标志: N_GW_324；备注: 已改为进水口温度";
+CM_ SG_ 804 TMSPwrMaxReq "热管理系统舒适性功率请求；初始值: 0x00/ 0；路线标志: N_GW_324";
+CM_ SG_ 804 BattT_out "电池包进水口温度；初始值: 0x3C；路线标志: N_GW_324";
+CM_ SG_ 804 TMSPwrMinReq "热管理系统安全性功率请求；初始值: 0x00/ 0；路线标志: N_GW_324";
+CM_ SG_ 804 PTCPwrAct "PTC实际消耗功率；初始值: 0x00/ 0；路线标志: N_GW_324";
+CM_ BO_ 812 "TMS发送报文；TMS -> GW；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 812 PTCOutWtr "PTC出水温度；初始值: 0x3C；路线标志: N_GW_32C";
+CM_ SG_ 812 ACPre "空调压力信号；初始值: 0x00/ 0；值描述: 0x00~0xFFE=0~40.94Mpa; 0xFFF=Invalid;；路线标志: N_GW_32C";
+CM_ SG_ 812 TMSOperMod "TMS工作模式；初始值: 0x01；值描述: 0x00：Initializing 0x01：Standby 0x02：HV cooling active 0x03：afterrn 0x04：Failure 0x05：ready to shut down；路线标志: N_GW_32C";
+CM_ SG_ 812 PTC_pump_Actv "加热器水泵工作标志位；初始值: 0x01；值描述: 0x00=not active; 0x01=active;；路线标志: N_GW_32C";
+CM_ SG_ 812 Compressor_speedReq "压缩机转速需求信息；初始值: 0x00/ 0；路线标志: N_GW_32C";
+CM_ SG_ 812 BpumpActv "电池冷却水泵工作标志位；初始值: 0x00/ 0；值描述: 0x00=not active; 0x01=active;；路线标志: N_GW_32C";
+CM_ SG_ 812 BCoolActv "电池冷却器工作标志位；初始值: 0x00/ 0；值描述: 0x00=not active; 0x01=active;；路线标志: N_GW_32C";
+CM_ SG_ 812 BattCoolngLoopSts "电池冷却回路状态；初始值: 0x00/ 0；值描述: 0x00：OFF 0x01：Normal 0x02：warning 0x03：Failure；路线标志: N_GW_32C";
+CM_ SG_ 812 MotCoolngLoopSts "电机冷却回路状态；初始值: 0x00/ 0；值描述: 0x00：OFF 0x01：Normal 0x02：warning 0x03：Failure；路线标志: N_GW_32C";
+CM_ SG_ 812 MpumpActv "电机冷却水泵工作标志位；初始值: 0x00/ 0；值描述: 0x00=not active; 0x01=active;；路线标志: N_GW_32C";
+CM_ SG_ 812 WarmLoopSts "采暖回路状态；初始值: 0x00/ 0；值描述: 0x00：OFF 0x01：Normal 0x02：warning 0x03：Failure；路线标志: N_GW_32C";
+CM_ SG_ 812 TMSPwrAct "热管理系统实际消耗功率；初始值: 0x00/ 0；路线标志: N_GW_32C";
+CM_ SG_ 812 ACP_Power_Limit "压缩机功率限制信号；初始值: 0x00/ 0；路线标志: N_GW_32C";
+CM_ BO_ 813 "TMS发送报文；TMS -> GW；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 813 BattWarmLoopSts "电池加热回路状态；初始值: 0x00/ 0；值描述: 0x00：OFF 0x01：Normal 0x02：warning 0x03：Failure；路线标志: N_GW_32D";
+CM_ SG_ 813 BattWrmSts "电池加热工作状态；初始值: 0x00/ 0；值描述: 0x0:Off; 0x1:On;；路线标志: N_GW_32D";
+CM_ SG_ 813 CoolingfanSts "冷却风扇状态；初始值: 0x00/ 0；值描述: 0x00：OFF 0x01：Low 0x02：High 0x03：reserved；路线标志: N_GW_32D";
+CM_ SG_ 813 BattWrmWtrVlvOpenVal "电池加热水阀开度值；初始值: 0x00/ 0；路线标志: N_GW_32D";
+CM_ BO_ 577 "TMS交互报文；TMS1 -> TMS2；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 577 ModelWindMotorReq "模式风门状请求；初始值: 0x00/0；值描述: 0x0:No Request 0x1:正转; 0x3:反转；；备注: /";
+CM_ SG_ 577 RecycleWindMotorReq "循环风门请求；初始值: 0x00/0；值描述: 0x0:No Request 0x1:正转; 0x3:反转；；备注: /";
+CM_ SG_ 577 HybridWindMotorReq "混合风门请求；初始值: 0x00/0；值描述: 0x0:No Request 0x1:正转; 0x3:反转；；备注: /";
+CM_ SG_ 577 TMS1_Counter "TMS1计数新号；备注: /";
+CM_ BO_ 578 "TMS交互报文；TMS2 -> TMS1；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 578 ModelWindMotorFeedBackVol "模式风门电机反馈电压；初始值: 0x00/0；备注: /";
+CM_ SG_ 578 RecyclelWindMotorFeedBackVol "循环风门电机反馈电压；初始值: 0x00/0；备注: /";
+CM_ SG_ 578 HybridWindMotorFeedBackVol "混合风门电机反馈电压；初始值: 0x00/0；备注: /；源表物理范围 [0, 255] 超出位宽与缩放可表示范围 [0, 25.5]，DBC按源表保留";
+CM_ SG_ 578 TMS2_Counter "TMS2计数新号；备注: /";
+CM_ BO_ 719 "故障码（私有报文）；TMS1 -> VCU；发送方式 P；周期 100 ms；Motorola 编码";
+CM_ SG_ 719 Amb_TempSensorErrSta "室外温度传感器故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 InCar_TempSensorErrSta "车内温度传感器故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 Chiller_TempSensorErrSta "Chiller出口温度传感器故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 PT1_SensorErrSta "PT1传感器故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 PT2_SensorErrSta "PT2传感器故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 PT3_SensorErrSta "PT3传感器故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 Evap_TempSensorErrSta "蒸发温度传感器故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 Hybrid_MotorErrSta "混合电机故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 Recycle_MotorErrSta "循环电机故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 Mode_MotorErrSta "模式电机故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 Blower_ErrSta "鼓风机故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 CondFan_ErrSta "冷凝风扇故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 HVCoolingPump_ErrSta "高温回路水泵故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Error";
+CM_ SG_ 719 Exv1_ErrSta "电子膨胀阀EXV1故障状态；初始值: 0x00/0；值描述: 0x0：Normal 0x1：Over Voltage Protect 0x2：Under Voltage Protect 0x3：Over Temp Warning 0x4：Coil break/short 0x5：Not running 0x6：Communication Error；路线标志: 0：正常 1：过压保护 2：低压保护 3：过温警告 4：线圈开路/短路 5：无运行 6：通信错误";
+CM_ SG_ 719 Exv2_ErrSta "电子膨胀阀EXV2故障状态；初始值: 0x00/0；值描述: 0x0：Normal 0x1：Over Voltage Protect 0x2：Under Voltage Protect 0x3：Over Temp Warning 0x4：Coil break/short 0x5：Not running 0x6：Communication Error；路线标志: 0：正常 1：过压保护 2：低压保护 3：过温警告 4：线圈开路/短路 5：无运行 6：通信错误";
+CM_ SG_ 719 Exv3_ErrSta "电子膨胀阀EXV3故障状态；初始值: 0x00/0；值描述: 0x0：Normal 0x1：Over Voltage Protect 0x2：Under Voltage Protect 0x3：Over Temp Warning 0x4：Coil break/short 0x5：Not running 0x6：Communication Error；路线标志: 0：正常 1：过压保护 2：低压保护 3：过温警告 4：线圈开路/短路 5：无运行 6：通信错误";
+CM_ SG_ 719 BattPump_ErrSta "电池水泵故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Over Temp Error 0x2: Over Current Error 0x3: Dry Run Error 0x4: Over Voltage Error 0x5: Block Error";
+CM_ SG_ 719 MotorPump_ErrSta "电机水泵故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Over Temp Error 0x2: Over Current Error 0x3: Dry Run Error 0x4: Over Voltage Error 0x5: Block Error";
+CM_ SG_ 719 PTC_ErrSta "电池加热器故障状态；初始值: 0x00/0；值描述: 0x0：NO Error 0x1：Internal error active(heater defective / exchange) 0x2：External error active(faulty operation / out of specification)";
+CM_ SG_ 719 Comp_CompressorErrSta "压缩机故障状态；初始值: 0x00/0；值描述: 0x0：No Error 0x1：Over Current 0x2：Over Voltage 0x3：Under Voltage 0x4：Standby over voltage 0x5：Standby under voltage 0x6：Communication Error 0x7：Over Current Drop Frequency 0x8：Over Power Drop Frequency";
+
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+
+BA_ "GenMsgCycleTime" BO_ 760 100;
+BA_ "GenMsgCycleTime" BO_ 761 100;
+BA_ "GenMsgCycleTime" BO_ 634 100;
+BA_ "GenMsgCycleTime" BO_ 690 100;
+BA_ "GenMsgCycleTime" BO_ 801 100;
+BA_ "GenMsgCycleTime" BO_ 775 100;
+BA_ "GenMsgCycleTime" BO_ 674 100;
+BA_ "GenMsgCycleTime" BO_ 800 100;
+BA_ "GenMsgCycleTime" BO_ 816 100;
+BA_ "GenMsgCycleTime" BO_ 832 100;
+BA_ "GenMsgCycleTime" BO_ 584 100;
+BA_ "GenMsgCycleTime" BO_ 568 100;
+BA_ "GenMsgCycleTime" BO_ 804 100;
+BA_ "GenMsgCycleTime" BO_ 812 100;
+BA_ "GenMsgCycleTime" BO_ 813 100;
+BA_ "GenMsgCycleTime" BO_ 577 100;
+BA_ "GenMsgCycleTime" BO_ 578 100;
+BA_ "GenMsgCycleTime" BO_ 719 100;
+
+VAL_ 760 HU_IonizerReq 3 "Ionizer_Req" 2 "IonizerOff" 1 "IonizerOn" 0 "NoReq" ;
+VAL_ 761 HU_FrontAUTOACOnReq 3 "invalid" 2 "reserved" 1 "Req" 0 "NoReq" ;
+VAL_ 761 HU_FrontACOffReq 3 "invalid" 2 "reserved" 1 "Req" 0 "NoReq" ;
+VAL_ 761 HU_ACDEFAdjustReq 3 "DEF" 2 "On" 1 "Off" 0 "NoReq" ;
+VAL_ 761 HU_ACLEFTempAdjustValueReq 33 "Dowm Req" 32 "UP Req" 31 "HI" 1 "LO" 0 "NoReq" ;
+VAL_ 761 HU_ACFrontModeAdjustReq 5 "MODE" 4 "FNAD" 3 "FOOT" 2 "BNAL" 1 "FACE" 0 "NoReq" ;
+VAL_ 761 HU_ACFanAdjustValueReq 10 "DOWN Req" 9 "UP Req" 0 "NoReq" ;
+VAL_ 761 HU_ACReq 3 "Invalid" 2 "reserved" 1 "Req" 0 "NoReq" ;
+VAL_ 761 HU_CirculationModeReq 4 "RECNAFRS" 3 "AUTO RNAF" 2 "FRS" 1 "REC" 0 "NoReq" ;
+VAL_ 634 BCUBattIntrHeatReq 3 "cool" 2 "heat" 1 "Only heat" 0 "Not heat and cool" ;
+VAL_ 690 VCUPlugConnectLamp 1 "On" 0 "OFF" ;
+VAL_ 775 VCUBattChrgErr 1 "On" 0 "OFF" ;
+VAL_ 674 VCUChrgsts 4 "故障状态" 3 "充电结束" 2 "正在直流充电" 1 "正在交流充电" 0 "没有充电" ;
+VAL_ 674 TmsOperModeReq 1 "Standby" 0 "Initializing" ;
+VAL_ 800 ESP_VehicleSpeedValid 1 "Invalid" 0 "Valid" ;
+VAL_ 800 ESP_VehicleSpeed 8191 "Invalid" ;
+VAL_ 816 AC_FrReqWindLevel 15 "Invalid" 0 "OFF" ;
+VAL_ 816 AC_AC_Req 1 "On" 0 "Off" ;
+VAL_ 816 AC_RearDefrosterSwitch 1 "On" 0 "Off" ;
+VAL_ 816 AC_SystemFailureFlag 1 "Failure" 0 "Not Failure" ;
+VAL_ 816 AC_FrontDefrosterSwitch 1 "Active" 0 "Inactive" ;
+VAL_ 832 AC_FrBlowType 4 "Defroster" 3 "Blow Feet/Defroster" 2 "Blow Feet" 1 "Blow Face/Blow Feet" 0 "Blow Face" ;
+VAL_ 832 AC_DriverReqTemp 31 "Invalid" 30 "HI" 0 "LO" ;
+VAL_ 832 AC_RecycleType 3 "error" 2 "Error:AUTO Recycle" 1 "On;Fresh" 0 "Recycle" ;
+VAL_ 832 AC_PlasmaSt 1 "Active" 0 "Inactive" ;
+VAL_ 584 CompSts 3 "Error:故障" 1 "On;运行" 0 "Off;停机" ;
+VAL_ 584 CompFaultCode 128 "Over Power Drop Frequency：速度异常" 64 "Over Current Drop Frequency：过流降频" 32 "Communication Error：通信故障" 16 "Standby under voltage：待机欠压" 8 "Standby over voltage：待机过压" 4 "Under Voltage：运行欠压" 2 "Over Voltage：运行过压" 1 "Over Current：过流" 0 "No Error：无错误" ;
+VAL_ 568 CompEnable 1 "On" 0 "Off" ;
+VAL_ 812 ACPre 4095 "Invalid" ;
+VAL_ 812 TMSOperMod 5 "ready to shut down" 4 "Failure" 3 "afterrn" 2 "HV cooling active" 1 "Standby" 0 "Initializing" ;
+VAL_ 812 PTC_pump_Actv 1 "active" 0 "not active" ;
+VAL_ 812 BpumpActv 1 "active" 0 "not active" ;
+VAL_ 812 BCoolActv 1 "active" 0 "not active" ;
+VAL_ 812 BattCoolngLoopSts 3 "Failure" 2 "warning" 1 "Normal" 0 "OFF" ;
+VAL_ 812 MotCoolngLoopSts 3 "Failure" 2 "warning" 1 "Normal" 0 "OFF" ;
+VAL_ 812 MpumpActv 1 "active" 0 "not active" ;
+VAL_ 812 WarmLoopSts 3 "Failure" 2 "warning" 1 "Normal" 0 "OFF" ;
+VAL_ 813 BattWarmLoopSts 3 "Failure" 2 "warning" 1 "Normal" 0 "OFF" ;
+VAL_ 813 BattWrmSts 1 "On" 0 "Off" ;
+VAL_ 813 CoolingfanSts 3 "reserved" 2 "High" 1 "Low" 0 "OFF" ;
+VAL_ 577 ModelWindMotorReq 3 "反转" 1 "正转" 0 "No Request" ;
+VAL_ 577 RecycleWindMotorReq 3 "反转" 1 "正转" 0 "No Request" ;
+VAL_ 577 HybridWindMotorReq 3 "反转" 1 "正转" 0 "No Request" ;
+VAL_ 719 Amb_TempSensorErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 InCar_TempSensorErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 Chiller_TempSensorErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 PT1_SensorErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 PT2_SensorErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 PT3_SensorErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 Evap_TempSensorErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 Hybrid_MotorErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 Recycle_MotorErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 Mode_MotorErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 Blower_ErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 CondFan_ErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 HVCoolingPump_ErrSta 1 "Error" 0 "No Error" ;
+VAL_ 719 Exv1_ErrSta 6 "Communication Error" 5 "Not running" 4 "Coil break/short" 3 "Over Temp Warning" 2 "Under Voltage Protect" 1 "Over Voltage Protect" 0 "Normal" ;
+VAL_ 719 Exv2_ErrSta 6 "Communication Error" 5 "Not running" 4 "Coil break/short" 3 "Over Temp Warning" 2 "Under Voltage Protect" 1 "Over Voltage Protect" 0 "Normal" ;
+VAL_ 719 Exv3_ErrSta 6 "Communication Error" 5 "Not running" 4 "Coil break/short" 3 "Over Temp Warning" 2 "Under Voltage Protect" 1 "Over Voltage Protect" 0 "Normal" ;
+VAL_ 719 BattPump_ErrSta 5 "Block Error" 4 "Over Voltage Error" 3 "Dry Run Error" 2 "Over Current Error" 1 "Over Temp Error" 0 "No Error" ;
+VAL_ 719 MotorPump_ErrSta 5 "Block Error" 4 "Over Voltage Error" 3 "Dry Run Error" 2 "Over Current Error" 1 "Over Temp Error" 0 "No Error" ;
+VAL_ 719 PTC_ErrSta 2 "External error active(faulty operation / out of specification)" 1 "Internal error active(heater defective / exchange)" 0 "NO Error" ;
+VAL_ 719 Comp_CompressorErrSta 8 "Over Power Drop Frequency" 7 "Over Current Drop Frequency" 6 "Communication Error" 5 "Standby under voltage" 4 "Standby over voltage" 3 "Under Voltage" 2 "Over Voltage" 1 "Over Current" 0 "No Error" ;
