@@ -13,16 +13,20 @@ from datetime import datetime
 from urllib import error, request
 try:
     from .wifi_control_agent import WifiControlAgent
+    from .network_interface import interface_for_address
 except ImportError:
     from wifi_control_agent import WifiControlAgent
+    from network_interface import interface_for_address
 
 
 # 可直接修改，也可通过同名环境变量覆盖。
 UDP_IP = os.getenv("WIFI_UDP_HOST", os.getenv("WIFI_JETSON_ADDRESS", "192.168.4.100"))
 UDP_PORT = int(os.getenv("WIFI_UDP_PORT", "6001"))
 WIFI_DEVICE_HOST = os.getenv("WIFI_DEVICE_HOST", "192.168.4.201").strip()
-WIFI_NETWORK_INTERFACE = os.getenv("WIFI_NETWORK_INTERFACE", "eno1").strip()
 WIFI_JETSON_ADDRESS = os.getenv("WIFI_JETSON_ADDRESS", "192.168.4.100").strip()
+WIFI_NETWORK_INTERFACE = interface_for_address(
+    WIFI_JETSON_ADDRESS, os.getenv("WIFI_NETWORK_INTERFACE", "")
+)
 WIFI_DIAGNOSTIC_INTERVAL_SECONDS = max(
     1.0, float(os.getenv("WIFI_DIAGNOSTIC_INTERVAL_SECONDS", "5"))
 )

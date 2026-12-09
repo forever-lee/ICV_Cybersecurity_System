@@ -1,0 +1,21 @@
+const assert = require("node:assert/strict");
+require("../static/navigation-filter.js");
+const Filter = globalThis.VShieldNavigationFilter.NavigationFilter;
+const base = { latitude: 29.5, longitude: 106.5, coordinate_system: "WGS84", accuracy_m: 5, speed_kph: 0, captured_at_ms: 1000 };
+const filter = new Filter();
+const first = filter.accept(base);
+assert.equal(filter.accept({ ...base, longitude: 106.50002, captured_at_ms: 2000 }).longitude, first.longitude, "stationary jitter should be held");
+assert.equal(filter.accept({ ...base, longitude: 106.52, captured_at_ms: 3000 }), null, "implausible jump should be rejected");
+assert.equal(filter.accept({ ...base, longitude: 106.50001, accuracy_m: 80, captured_at_ms: 4000 }), null, "poor accuracy should be rejected");
+const moving = filter.accept({ ...base, longitude: 106.5002, speed_kph: 30, captured_at_ms: 5000 });
+assert(moving && moving.longitude > first.longitude, "credible motion should pass");
+
+assert.equal(filter.accept({ ...base, longitude: 106.5003, captured_at_ms: 4500 }), null, "older GPS samples should not rewind the marker");
+const recovery = filter.accept({ ...base, longitude: 106.50025, speed_kph: 30, captured_at_ms: 6000 });
+assert(recovery && recovery.longitude >= moving.longitude, "valid points after a rejected jump should resume the route");
+const invalid = new Filter();
+assert.equal(invalid.accept({ ...base, latitude: 0, longitude: 0 }), null, "zero coordinates must not become the initial marker");
+assert.equal(invalid.accept({ ...base, accuracy_m: 50000 }), null, "coarse IP-style location must not look like a precise GPS fix");
+const parked = new Filter();
+parked.accept(base);
+assert.equal(parked.accept({ ...base, longitude: 106.5002, captured_at_ms: 2000 }), null, "a 20 m stationary spike should not move the map");

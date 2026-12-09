@@ -11,6 +11,11 @@ import time
 from urllib import error, request
 
 try:
+    from .network_interface import interface_for_address
+except ImportError:
+    from network_interface import interface_for_address
+
+try:
     from .body_protocol import (
         PACKET_MAGIC,
         PACKET_SIZE,
@@ -612,7 +617,10 @@ def parse_args(argv=None):
     parser.add_argument("--control-timeout", type=float, default=float(os.getenv("BODY_CONTROL_TIMEOUT", "10")))
     parser.add_argument("--control-retry-interval", type=float, default=float(os.getenv("BODY_CONTROL_RETRY_INTERVAL", "2")))
     parser.add_argument("--control-max-attempts", type=int, default=int(os.getenv("BODY_CONTROL_MAX_ATTEMPTS", "3")))
-    parser.add_argument("--network-interface", default=os.getenv("BODY_NETWORK_INTERFACE", "eno1"))
+    parser.add_argument("--network-interface", default=interface_for_address(
+        os.getenv("BODY_JETSON_ADDRESS", "192.168.4.100"),
+        os.getenv("BODY_NETWORK_INTERFACE", ""),
+    ))
     parser.add_argument("--jetson-address", default=os.getenv("BODY_JETSON_ADDRESS", "192.168.4.100"))
     parser.add_argument("--diagnostic-interval", type=float, default=float(os.getenv("BODY_DIAGNOSTIC_INTERVAL_SECONDS", "5")))
     parser.add_argument("--cloud", default=os.getenv("CLOUD_HTTP_URL", "").rstrip("/"))

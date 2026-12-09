@@ -1,5 +1,7 @@
 import subprocess
 
+import pytest
+
 from jetson_edge import start_edge
 
 
@@ -9,6 +11,8 @@ class FakeConnection:
 
 
 def test_supervisor_uses_central_cloud_defaults(monkeypatch):
+    monkeypatch.setattr(start_edge, "CLOUD_NETWORK_MODE", "public")
+    monkeypatch.setattr(start_edge, "CLOUD_LAN_IP", "")
     monkeypatch.delenv("CLOUD_HTTP_URL", raising=False)
     monkeypatch.delenv("CLOUD_WS_URL", raising=False)
     monkeypatch.delenv("VEHICLE_INGEST_TOKEN", raising=False)
@@ -29,11 +33,41 @@ def test_supervisor_uses_central_cloud_defaults(monkeypatch):
     assert start_edge.DEFAULT_CLOUD_WS_URL == "wss://icvsecvideo.vip.cpolar.cn"
 
 
-def test_http_override_does_not_move_video_to_data_tunnel(monkeypatch):
-    monkeypatch.setenv("CLOUD_HTTP_URL", "https://other-data.example")
+def test_lan_mode_uses_laptop_ip_and_separate_ports(monkeypatch):
+    monkeypatch.setattr(start_edge, "CLOUD_NETWORK_MODE", "lan")
+    monkeypatch.setattr(start_edge, "CLOUD_LAN_IP", "192.168.2.136")
+    monkeypatch.delenv("CLOUD_HTTP_URL", raising=False)
     monkeypatch.delenv("CLOUD_WS_URL", raising=False)
+
     http_url, ws_url, _token = start_edge.required_environment()
-    assert http_url == "https://other-data.example"
+    assert http_url == "http://192.168.2.136:8001"
+    assert ws_url == "ws://192.168.2.136:8002"
+    components = start_edge.build_components()
+    assert all(c.environment["CLOUD_HTTP_URL"] == http_url for c in components)
+    assert all(c.environment["CLOUD_WS_URL"] == ws_url for c in components)
+
+
+def test_ecs_mode_uses_instance_public_ip_and_separate_ports(monkeypatch):
+    monkeypatch.setattr(start_edge, "CLOUD_NETWORK_MODE", "ecs")
+    monkeypatch.setattr(start_edge, "CLOUD_ECS_PUBLIC_IP", "203.0.113.10")
+    http_url, ws_url, _token = start_edge.required_environment()
+    assert http_url == "https://203.0.113.10:8001"
+    assert ws_url == "wss://203.0.113.10:8002"
+
+
+def test_lan_mode_requires_explicit_laptop_ip(monkeypatch):
+    monkeypatch.setattr(start_edge, "CLOUD_NETWORK_MODE", "lan")
+    monkeypatch.setattr(start_edge, "CLOUD_LAN_IP", "")
+    with pytest.raises(SystemExit, match="CLOUD_LAN_IP"):
+        start_edge.required_environment()
+
+
+def test_cloud_urls_use_code_variables_not_environment(monkeypatch):
+    monkeypatch.setattr(start_edge, "CLOUD_NETWORK_MODE", "public")
+    monkeypatch.setenv("CLOUD_HTTP_URL", "https://other-data.example")
+    monkeypatch.setenv("CLOUD_WS_URL", "wss://other-video.example")
+    http_url, ws_url, _token = start_edge.required_environment()
+    assert http_url == start_edge.DEFAULT_CLOUD_HTTP_URL
     assert ws_url == start_edge.DEFAULT_CLOUD_WS_URL
 
 

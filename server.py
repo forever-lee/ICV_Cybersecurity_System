@@ -44,7 +44,7 @@ from wifi_ids import detect_wifi_intrusion, parse_charging_packet, detect_wifi_r
 from wifi_control import WifiControl
 from tunnel_ports import DATA_LOCAL_PORT, VIDEO_LOCAL_PORT, tunnel_route_allowed
 from video_ticket import issue_video_ticket, verify_video_ticket
-from jetson_edge.bluetooth_control_protocol import parse_ack as parse_bluetooth_device_ack, parse_message_ack as parse_bluetooth_message_ack, MAX_MESSAGE_BYTES
+from cloud_protocol import parse_bluetooth_ack as parse_bluetooth_device_ack, parse_bluetooth_message_ack, MAX_MESSAGE_BYTES
 from body_blf_monitor import MAX_UPLOAD_BYTES, summarize_blf, vector_monitor, edge_monitor_for
 from can_log_service import (
     CanLogDependencyError,
@@ -1610,7 +1610,8 @@ async def dashboard():
 @app.get("/public/live/VHC-001")
 async def public_vhc001_live():
     """Token-free, video-only viewer for the explicitly published vehicle."""
-    return FileResponse(str(STATIC_DIR / "public_vhc001.html"))
+    html = (STATIC_DIR / "public_vhc001.html").read_text(encoding="utf-8")
+    return HTMLResponse(html.replace('"__VIDEO_WS_BASE__"', json.dumps(VIDEO_PUBLIC_WS_URL)))
 
 
 @app.get("/healthz")

@@ -45,7 +45,7 @@ INGEST_TOKEN = os.getenv(
 MAX_WIDTH = int(os.getenv("VIDEO_MAX_WIDTH", "1280"))
 TARGET_FPS = int(os.getenv("VIDEO_TARGET_FPS", "25"))
 H264_BITRATE_KBPS = int(os.getenv("VIDEO_BITRATE_KBPS", "2200"))
-H264_SEGMENT_MS = int(os.getenv("VIDEO_SEGMENT_MS", "1000"))
+H264_SEGMENT_MS = 500
 # Preserve a complete short outage instead of dropping intermediate fragments.
 # The uploader replays this FIFO in order when the public uplink recovers.
 BUFFER_SECONDS = float(os.getenv("VIDEO_BUFFER_SECONDS", "15"))
@@ -289,6 +289,9 @@ def main():
     if VIDEO_MODE == "copy":
         print("视频后端：摄像头 {} 原码流 → FFmpeg 仅封装 fMP4 → WebSocket".format(RTSP_CODEC.upper()))
         print("注意：分辨率、FPS、码率和关键帧间隔由摄像头端控制")
+        print("目标片段：{} ms；边缘缓存：{} s（实际片段仍受摄像头关键帧间隔约束）".format(
+            H264_SEGMENT_MS, BUFFER_SECONDS
+        ))
     elif plugin_available("nvv4l2h264enc"):
         print("视频后端：nvv4l2decoder + nvvidconv + nvv4l2h264enc + fMP4")
     elif plugin_available("x264enc"):

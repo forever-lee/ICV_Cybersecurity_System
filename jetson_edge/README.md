@@ -32,7 +32,7 @@
 
 | 设备 | 固定地址 | 端口/用途 |
 |---|---|---|
-| Jetson `eno1` | `192.168.4.100/24` | 板端和摄像头有线网络 |
+| Jetson 有线网口（按 `192.168.4.100` 自动识别） | `192.168.4.100/24` | 板端和摄像头有线网络 |
 | 车身板 | `192.168.4.31` | UDP 7100；控制/对时 UDP 7101 |
 | WiFi 板 | `192.168.4.201` | 向 Jetson UDP 6001 转发报文 |
 | 蓝牙板 | `192.168.4.20` | 向 Jetson UDP 5000 转发报文 |
@@ -41,7 +41,7 @@
 
 GPS 默认使用 `/dev/ttyTHS1`，波特率 `38400`。两路摄像头共享同一块 Jetson 的 GPS 数据。
 
-Jetson 的有线网口 `eno1` 固定为 `192.168.4.100/24`。`start_edge.py` 启动时会先 Ping 上表中的两路摄像头、车身板、WiFi 板和蓝牙板，并逐项打印 `[PING OK]` 或 `[PING FAIL]`。设备暂时不可达不会阻止其他组件启动。可设置 `BODY_NETWORK_INTERFACE=eno1` 明确限定车身域网口。
+Jetson 的有线网口地址为 `192.168.4.100/24`，网卡名由代码按地址自动识别；当前机器显示为 `enP1p1s0`。`start_edge.py` 启动时会先 Ping 上表中的两路摄像头、车身板、WiFi 板和蓝牙板，并逐项打印 `[PING OK]` 或 `[PING FAIL]`。设备暂时不可达不会阻止其他组件启动。如需指定网卡，可设置 `BODY_NETWORK_INTERFACE`。
 车身域状态报文使用 UDP 7100，控制和对时使用 UDP 7101。
 网页车身联调命令也经 UDP 7101 下发；K3 在 CAN0 回读后，通过 UDP 7100
 返回带命令序号的确认状态。更新该功能时，需将新版 `body_protocol.py` 和
@@ -82,7 +82,7 @@ nohup python3 start_edge.py > edge_supervisor.log 2>&1 &
 
 ## 源码默认配置与修改位置
 
-正常启动不需要设置任何环境变量，直接运行 `python3 start_edge.py`。云端地址和上传 Token 统一在 `start_edge.py` 顶部配置，当前源码默认值为：
+默认公网模式可直接运行 `python3 start_edge.py`。云端地址和上传 Token 统一在 `start_edge.py` 顶部配置，公网默认值为：
 
 ```text
 CLOUD_HTTP_URL=https://icvseclxy.vip.cpolar.cn
@@ -90,7 +90,16 @@ CLOUD_WS_URL=wss://icvsecvideo.vip.cpolar.cn
 VEHICLE_INGEST_TOKEN=vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0
 ```
 
-车身、蓝牙、WiFi、GPS 和摄像头子进程都会继承这些源码值。以后 cpolar 域名或 Token 变化时，直接修改 `start_edge.py` 顶部的 `DEFAULT_CLOUD_HTTP_URL`、`DEFAULT_CLOUD_WS_URL` 和 `DEFAULT_VEHICLE_INGEST_TOKEN`；不要在每次启动前临时设置。
+车身、蓝牙、WiFi、GPS 和摄像头子进程都会继承 `start_edge.py` 顶部代码变量生成的地址。局域网直连时，在笔记本的 `run_cloud.py` 和 Jetson 的 `start_edge.py` 中分别写入：
+
+```python
+CLOUD_NETWORK_MODE = "lan"
+CLOUD_LAN_IP = "192.168.1.10"  # 示例；改成笔记本的实际局域网 IPv4
+```
+
+两台设备写入相同的 IP 后，仍直接运行 `python run_cloud.py` 和 `python3 start_edge.py`。数据上传使用 `http://<笔记本局域网IPv4>:8001`，两路视频上传使用 `ws://<笔记本局域网IPv4>:8002`。`CLOUD_LAN_IP` 不设默认值，IP 变化后须在两台设备上同步修改；将 `CLOUD_NETWORK_MODE` 设为 `"public"` 时继续使用两条 cpolar 隧道。以后 cpolar 域名或 Token 变化时，修改 `start_edge.py` 顶部的 `DEFAULT_CLOUD_HTTP_URL`、`DEFAULT_CLOUD_WS_URL` 和 `DEFAULT_VEHICLE_INGEST_TOKEN`。
+
+阿里云 ECS 模式在 ECS 的 `run_cloud.py` 和 Jetson 的 `start_edge.py` 中都设置 `CLOUD_NETWORK_MODE = "ecs"`、`CLOUD_ECS_PUBLIC_IP = "<实例公网IPv4>"`。Jetson 将数据传到 `https://<实例公网IPv4>:8001`，两路视频传到 `wss://<实例公网IPv4>:8002`；ECS 后端必须配置该 IP 的可信 TLS 证书。ECS 实例重启后先核对公网 IP；如有变化，更新两处变量和证书并重启进程。
 
 板端与摄像头地址的源码默认值位于 `start_edge.py` 的 `device_ping_targets()` 和 `build_components()`：
 
@@ -108,7 +117,7 @@ WiFi 子进程默认按以下链路监听数据：
 S32K344 192.168.4.201
   → 网线 / UDP
   → 交换机
-  → Jetson eno1 192.168.4.100:6001
+  → Jetson 有线网口 192.168.4.100:6001
 ```
 
 `logs/wifi.log` 会输出 `[WiFi LINK]`、`[WiFi RX WAIT]`、`[WiFi RX OK]`
@@ -133,11 +142,11 @@ tail -f logs/wifi.log
 `BLUETOOTH_DIAGNOSTIC_INTERVAL_SECONDS` 调整。默认链路为：
 
 ```text
-车身：192.168.4.31 -> Jetson eno1 192.168.4.100:7100
-控制：Jetson eno1 192.168.4.100 -> 192.168.4.31:7101
+ 车身：192.168.4.31 -> Jetson 有线网口 192.168.4.100:7100
+ 控制：Jetson 有线网口 192.168.4.100 -> 192.168.4.31:7101
 
-蓝牙：192.168.4.20 -> Jetson eno1 192.168.4.100:5000
-控制/对时：Jetson eno1 192.168.4.100 -> 192.168.4.20:5001
+ 蓝牙：192.168.4.20 -> Jetson 有线网口 192.168.4.100:5000
+ 控制/对时：Jetson 有线网口 192.168.4.100 -> 192.168.4.20:5001
 ```
 
 蓝牙域默认监听 `0.0.0.0:5000`，车辆默认为 `VHC-001`。可通过

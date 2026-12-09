@@ -1,11 +1,26 @@
 import asyncio
 import sys
+from collections import deque
 from types import SimpleNamespace
 
 
 sys.modules.setdefault("websockets", SimpleNamespace())
 
 from jetson_edge import h264_vehicle_agent
+
+
+def test_fragment_eviction_counts_only_unsent_media():
+    shared = h264_vehicle_agent.SharedStream(fragments=deque(maxlen=2))
+    h264_vehicle_agent.append_media_fragment(shared, 1, b"a")
+    h264_vehicle_agent.append_media_fragment(shared, 2, b"b")
+    shared.last_uploaded_sequence = 1
+    h264_vehicle_agent.append_media_fragment(shared, 3, b"c")
+    assert shared.dropped_fragments == 0
+    h264_vehicle_agent.append_media_fragment(shared, 4, b"d")
+    assert shared.dropped_fragments == 1
+    shared.last_uploaded_sequence = 3
+    h264_vehicle_agent.append_media_fragment(shared, 5, b"e")
+    assert shared.dropped_fragments == 1
 
 
 def test_ffmpeg_encoder_available_matches_encoder_listing(monkeypatch):
@@ -109,3 +124,7 @@ def test_copy_command_matches_integration_five_domains(monkeypatch):
     )
     assert command[command.index("-frag_duration") + 1] == "1000000"
     assert command[command.index("-avoid_negative_ts") + 1] == "make_zero"
+
+    args.segment_ms = 500
+    shorter = h264_vehicle_agent.build_command(args, "copy")
+    assert shorter[shorter.index("-frag_duration") + 1] == "500000"

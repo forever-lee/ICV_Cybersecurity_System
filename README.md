@@ -30,15 +30,21 @@ GET /api/cockpit/can-flow/replay?log_id=<id>&feature_id=<feature>
 
 ## 电脑 A：启动云端与 Web
 
-上传 Token、网页访问口令和公网地址已经在 `run_cloud.py` 的“可修改配置”区域中设置好，电脑 A 直接启动即可：
+上传 Token、网页访问口令和两条 cpolar 地址保留在 `run_cloud.py` 中。默认使用公网模式，电脑 A 可直接启动：
 
 ```powershell
 D:\Anconda\envs\TM\python.exe run_cloud.py
 ```
 
-以后配置发生变化时，直接修改 [`run_cloud.py`](run_cloud.py) 顶部的以下变量，不需要在每次启动前设置环境变量：
+同一局域网直连时，编辑 `run_cloud.py` 顶部的两个变量，将 `CLOUD_NETWORK_MODE = "lan"`，并将 `CLOUD_LAN_IP` 填成笔记本在 Jetson 所在局域网的 IPv4 地址；然后仍直接运行 `python run_cloud.py`。Jetson 的 `start_edge.py` 顶部也要填写相同的模式和 IP。
 
-- `PUBLIC_DASHBOARD_URL`：cpolar 映射后的公网地址；
+局域网模式的数据与网页地址为 `http://<笔记本局域网IPv4>:8001`，视频上传和播放地址为 `ws://<笔记本局域网IPv4>:8002`。公网模式将两处的 `CLOUD_NETWORK_MODE` 设为 `"public"`，继续使用 cpolar。笔记本 IP 不写入默认值；局域网模式未填写时会直接报错。
+
+部署到阿里云 ECS 时，在 ECS 的 `run_cloud.py` 和 Jetson 的 `start_edge.py` 中都设置 `CLOUD_NETWORK_MODE = "ecs"`、`CLOUD_ECS_PUBLIC_IP = "<实例公网IPv4>"`，分别运行后端和边缘端。网页与数据使用 `https://<实例公网IPv4>:8001`，两路视频使用 `wss://<实例公网IPv4>:8002`。后端启动前必须将该公网 IP 的可信证书和私钥放在后端目录 `.tls/fullchain.pem`、`.tls/privkey.pem`。实例停机后公网 IP 可能变化，重新启动时要核对并同步更新两处代码与证书。ECS 安全组需要允许两端访问 TCP 8001、8002。
+
+其他配置位于 [`run_cloud.py`](run_cloud.py) 顶部：
+
+- `PUBLIC_DATA_URL`、`PUBLIC_VIDEO_WS_URL`：cpolar 映射后的公网地址；
 - `INGEST_TOKEN`：Jetson 上传数据使用的 Token，必须与 `start_edge.py` 中的 `DEFAULT_VEHICLE_INGEST_TOKEN` 一致；
 - `DASHBOARD_ACCESS_TOKEN`：管理大屏访问口令；
 - `HOST`、`PORT`、`VIDEO_PORT`：云端监听地址、数据端口和视频端口。
@@ -76,12 +82,12 @@ Jetson 不启动 `run_cloud.py`，也不在 Jetson 打开 Web 页面；Jetson �
 
 Jetson 默认车辆编号为 `VHC-001`。摄像头 `camera-001` 使用
 `rtsp://192.168.4.88:8554/main`，`camera-002` 使用
-`rtsp://192.168.4.86:8554/main`。两路视频分别上传并在网页视频区域切换。
+`rtsp://192.168.4.86:8554/main`。两路视频分别上传并在网页中并排显示。
 摄像头暂时不可达时，只跳过对应视频上传进程，车身、WiFi、蓝牙和导航仍按同一辆车运行。
 可通过 `CAMERA_1_RTSP_URL`、`CAMERA_2_RTSP_URL` 覆盖地址，
 或通过 `CAMERA_1_ENABLED=0`、`CAMERA_2_ENABLED=0` 单独关闭。
 
-`start_edge.py` 集中配置的默认云端地址为：
+`start_edge.py` 集中配置的公网默认地址为：
 
 ```text
 CLOUD_HTTP_URL=https://icvseclxy.vip.cpolar.cn
@@ -89,7 +95,7 @@ CLOUD_WS_URL=wss://icvsecvideo.vip.cpolar.cn
 VEHICLE_INGEST_TOKEN=vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0
 ```
 
-所有子进程统一继承这些源码默认值，不需要逐个修改子进程，也不需要在启动前临时设置。以后公网域名或 Token 变化时，直接修改 [`jetson_edge/start_edge.py`](jetson_edge/start_edge.py) 顶部的 `DEFAULT_CLOUD_HTTP_URL`、`DEFAULT_CLOUD_WS_URL` 和 `DEFAULT_VEHICLE_INGEST_TOKEN`。
+所有子进程统一继承 `start_edge.py` 顶部代码变量生成的地址。局域网模式将 `CLOUD_NETWORK_MODE = "lan"`，`CLOUD_LAN_IP` 设为笔记本的实际 IPv4 地址；公网模式将 `CLOUD_NETWORK_MODE = "public"`。两种模式都直接运行 `python3 start_edge.py`。以后公网域名或 Token 变化时，修改 [`jetson_edge/start_edge.py`](jetson_edge/start_edge.py) 顶部的 `DEFAULT_CLOUD_HTTP_URL`、`DEFAULT_CLOUD_WS_URL` 和 `DEFAULT_VEHICLE_INGEST_TOKEN`。
 
 ## 当前数据链路
 
@@ -280,7 +286,7 @@ Jetson 必须同时具备两条网络：`eno1` 固定为 `192.168.4.100/24`，�
    New-NetFirewallRule -DisplayName "Jetson Cloud 8001-8002" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8001,8002 -RemoteAddress 192.168.2.207
    ```
 
-2. **Jetson：启动统一边缘端。** 确认 `eno1` 已配置为 `192.168.4.100/24`，然后只运行 `start_edge.py`。映射域名、WebSocket 地址和上传 Token 已写入源码，不需要在启动命令前设置 `CLOUD_HTTP_URL` 或其他环境变量。程序会先 Ping 两路摄像头、车身板、WiFi 板和蓝牙板并打印结果，随后自动启动 `WiFi_Module.py` 等所有子进程：
+2. **Jetson：启动统一边缘端。** 确认 `eno1` 已配置为 `192.168.4.100/24`。局域网模式先在 `start_edge.py` 顶部写入与笔记本相同的模式和 IP；公网模式把模式设为 `"public"`。程序会先 Ping 两路摄像头、车身板、WiFi 板和蓝牙板并打印结果，随后自动启动 `WiFi_Module.py` 等所有子进程：
 
    ```bash
    cd jetson_edge

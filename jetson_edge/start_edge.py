@@ -7,6 +7,7 @@ Run on the Jetson from this directory:
 All settings can be overridden with environment variables; see README.md.
 """
 
+import ipaddress
 import os
 import shutil
 import signal
@@ -19,6 +20,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
+try:
+    from .network_interface import interface_for_address
+except ImportError:  # Direct execution from jetson_edge/.
+    from network_interface import interface_for_address
+
 
 BASE_DIR = Path(__file__).resolve().parent
 LOG_DIR = BASE_DIR / "logs"
@@ -28,8 +34,13 @@ BODY_AGENT_PATH = BASE_DIR / "body_edge_agent.py"
 BLUETOOTH_AGENT_PATH = BASE_DIR / "bluetooth_edge_agent.py"
 RESTART_DELAY_SECONDS = 3
 MAX_LOG_BYTES = 20 * 1024 * 1024
+CLOUD_NETWORK_MODE = "ecs"  # "public"（cpolar）、"lan" 或 "ecs"
+CLOUD_LAN_IP = ""  # lan 模式填写笔记本的局域网 IPv4
+CLOUD_ECS_PUBLIC_IP = "8.137.118.230"  # ecs 模式填写实例运行后的公网 IPv4
 DEFAULT_CLOUD_HTTP_URL = "https://icvseclxy.vip.cpolar.cn"
 DEFAULT_CLOUD_WS_URL = "wss://icvsecvideo.vip.cpolar.cn"
+DATA_PORT = 8001
+VIDEO_PORT = 8002
 DEFAULT_VEHICLE_INGEST_TOKEN = "vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0"
 
 @dataclass
@@ -124,14 +135,31 @@ def enabled(name, default="1"):
     return os.getenv(name, default).strip().lower() not in {"0", "false", "no", "off"}
 
 
+def default_cloud_urls():
+    mode = CLOUD_NETWORK_MODE.strip().lower()
+    if mode == "public":
+        return DEFAULT_CLOUD_HTTP_URL, DEFAULT_CLOUD_WS_URL
+    if mode not in {"lan", "ecs"}:
+        raise SystemExit("CLOUD_NETWORK_MODE 只能是 public、lan 或 ecs")
+    address = CLOUD_LAN_IP.strip() if mode == "lan" else CLOUD_ECS_PUBLIC_IP.strip()
+    setting = "CLOUD_LAN_IP" if mode == "lan" else "CLOUD_ECS_PUBLIC_IP"
+    if not address:
+        raise SystemExit("{} 模式请在 start_edge.py 中填写 {}".format(mode, setting))
+    try:
+        ipaddress.IPv4Address(address)
+    except ipaddress.AddressValueError as exc:
+        raise SystemExit("{} 必须是有效的 IPv4 地址".format(setting)) from exc
+    if mode == "ecs":
+        return "https://{}:{}".format(address, DATA_PORT), "wss://{}:{}".format(address, VIDEO_PORT)
+    return "http://{}:{}".format(address, DATA_PORT), "ws://{}:{}".format(address, VIDEO_PORT)
+
+
 def required_environment():
-    configured_http_url = os.getenv("CLOUD_HTTP_URL", "").strip()
-    cloud_http_url = (configured_http_url or DEFAULT_CLOUD_HTTP_URL).rstrip("/")
+    cloud_http_url, cloud_ws_url = default_cloud_urls()
     ingest_token = (
         os.getenv("VEHICLE_INGEST_TOKEN", "").strip()
         or DEFAULT_VEHICLE_INGEST_TOKEN
     )
-    cloud_ws_url = (os.getenv("CLOUD_WS_URL", "").strip() or DEFAULT_CLOUD_WS_URL).rstrip("/")
     return cloud_http_url, cloud_ws_url, ingest_token
 
 
@@ -344,8 +372,8 @@ def resolve_edge_vehicle_id(reachable_camera_indexes, cameras=None):
 
 def print_domain_link_diagnostics():
     """Print expected body/Bluetooth packet paths in the supervisor terminal."""
-    interface = os.getenv("BODY_NETWORK_INTERFACE", "eno1").strip() or "eno1"
     jetson_address = os.getenv("BODY_JETSON_ADDRESS", "192.168.4.100").strip()
+    interface = interface_for_address(jetson_address, os.getenv("BODY_NETWORK_INTERFACE", ""))
     print("=" * 64)
     print("Jetson 车身域/蓝牙域链路诊断")
     if enabled("BODY_ENABLED"):
@@ -360,12 +388,12 @@ def print_domain_link_diagnostics():
         ))
         print("[BODY LOG] tail -f {}".format(LOG_DIR / "body.log"))
     if enabled("BLUETOOTH_ENABLED"):
-        bluetooth_interface = os.getenv(
-            "BLUETOOTH_NETWORK_INTERFACE", interface
-        ).strip() or interface
         bluetooth_address = os.getenv(
             "BLUETOOTH_JETSON_ADDRESS", jetson_address
         ).strip()
+        bluetooth_interface = interface_for_address(
+            bluetooth_address, os.getenv("BLUETOOTH_NETWORK_INTERFACE", "")
+        )
         bluetooth_host = os.getenv("BLUETOOTH_DEVICE_HOST", "192.168.4.20").strip()
         bluetooth_rx_port = os.getenv("BLUETOOTH_UDP_PORT", "5000").strip()
         bluetooth_tx_port = os.getenv("BLUETOOTH_CONTROL_PORT", "5001").strip()
@@ -454,7 +482,10 @@ def build_components(
                 "--control-timeout", os.getenv("BODY_CONTROL_TIMEOUT", "10"),
                 "--control-retry-interval", os.getenv("BODY_CONTROL_RETRY_INTERVAL", "2"),
                 "--control-max-attempts", os.getenv("BODY_CONTROL_MAX_ATTEMPTS", "3"),
-                "--network-interface", os.getenv("BODY_NETWORK_INTERFACE", "eno1"),
+                "--network-interface", interface_for_address(
+                    os.getenv("BODY_JETSON_ADDRESS", "192.168.4.100"),
+                    os.getenv("BODY_NETWORK_INTERFACE", ""),
+                ),
                 "--jetson-address", os.getenv("BODY_JETSON_ADDRESS", "192.168.4.100"),
                 "--diagnostic-interval", os.getenv("BODY_DIAGNOSTIC_INTERVAL_SECONDS", "5"),
                 "--serial-port", os.getenv("BODY_SERIAL_PORT", "/dev/ttyUSB0"),
@@ -522,7 +553,10 @@ def build_components(
             ),
             "WIFI_UDP_PORT": os.getenv("WIFI_UDP_PORT", "6001"),
             "WIFI_DEVICE_HOST": os.getenv("WIFI_DEVICE_HOST", "192.168.4.201"),
-            "WIFI_NETWORK_INTERFACE": os.getenv("WIFI_NETWORK_INTERFACE", "eno1"),
+            "WIFI_NETWORK_INTERFACE": interface_for_address(
+                os.getenv("WIFI_JETSON_ADDRESS", "192.168.4.100"),
+                os.getenv("WIFI_NETWORK_INTERFACE", ""),
+            ),
             "WIFI_JETSON_ADDRESS": os.getenv("WIFI_JETSON_ADDRESS", "192.168.4.100"),
             "WIFI_DIAGNOSTIC_INTERVAL_SECONDS": os.getenv(
                 "WIFI_DIAGNOSTIC_INTERVAL_SECONDS", "5"
@@ -548,7 +582,10 @@ def build_components(
             "BLUETOOTH_UDP_HOST": os.getenv("BLUETOOTH_UDP_HOST", "0.0.0.0"),
             "BLUETOOTH_UDP_PORT": os.getenv("BLUETOOTH_UDP_PORT", "5000"),
             "BLUETOOTH_DEVICE_HOST": os.getenv("BLUETOOTH_DEVICE_HOST", "192.168.4.20"),
-            "BLUETOOTH_NETWORK_INTERFACE": os.getenv("BLUETOOTH_NETWORK_INTERFACE", "eno1"),
+            "BLUETOOTH_NETWORK_INTERFACE": interface_for_address(
+                os.getenv("BLUETOOTH_JETSON_ADDRESS", "192.168.4.100"),
+                os.getenv("BLUETOOTH_NETWORK_INTERFACE", ""),
+            ),
             "BLUETOOTH_JETSON_ADDRESS": os.getenv("BLUETOOTH_JETSON_ADDRESS", "192.168.4.100"),
             "BLUETOOTH_DIAGNOSTIC_INTERVAL_SECONDS": os.getenv(
                 "BLUETOOTH_DIAGNOSTIC_INTERVAL_SECONDS", "5"

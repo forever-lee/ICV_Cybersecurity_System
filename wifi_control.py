@@ -3,7 +3,7 @@ import secrets
 import threading
 import time
 from collections import OrderedDict, deque
-from jetson_edge.wifi_control_protocol import parse_ack, encode_command
+from cloud_protocol import parse_wifi_ack as parse_ack, encode_wifi_command as encode_command
 
 
 class WifiControl:

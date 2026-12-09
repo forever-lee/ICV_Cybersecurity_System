@@ -226,24 +226,22 @@
             <div class="adas-split" id="adasSplit" data-focus="">
               <div class="split-column" data-split-pane="video">
                 <article class="panel split-main video-panel">
-                  <div class="video-head"><div class="camera-title"><span class="camera-indicator"></span><div><strong>实时摄像头 · <span id="cameraTitle">camera-001</span></strong><small id="streamProfile">等待视频参数</small></div></div><div class="video-actions"><label for="cameraSelect">摄像头</label><select id="cameraSelect" aria-label="选择摄像头"><option value="camera-001">camera-001</option><option value="camera-002">camera-002</option></select><button id="snapshotButton">保存画面</button><button id="fullscreenButton">全屏查看</button></div></div>
+                  <div class="video-head"><div class="camera-title"><span class="camera-indicator"></span><div><strong>实时摄像头 · camera-001</strong><small id="streamProfile">等待视频参数</small></div></div><div class="video-actions"><button id="snapshotButton">保存画面</button><button id="fullscreenButton">全屏查看</button></div></div>
                   <div class="video-stage split-stage" id="videoStage"><canvas id="videoCanvas" aria-label="车辆实时视频"></canvas><div class="scan-line"></div><div class="video-placeholder" id="videoPlaceholder"><div class="signal-symbol"><span></span><span></span><span></span></div><strong>等待 Jetson 视频流</strong><p>边缘端连接云端后，H.265/fMP4 画面将在此自动出现</p></div><div class="video-overlay top-left"><span class="live-tag"><i></i> LIVE</span><span id="sequenceTag">SEQ —</span></div><div class="video-overlay bottom-left"><span id="overlayVehicle">VHC-001</span><span id="overlayTimestamp">--:--:--.---</span></div><div class="video-overlay bottom-right"><span id="overlayTransport">WEBSOCKET / FMP4</span></div></div>
                   <div class="split-hint">双击放大</div>
                 </article>
 
+                <div class="camera-metrics-title">camera-001 · 视频链路</div>
                 <div class="metrics-row">
-                  <article class="metric-card panel accent"><div class="metric-label"><span>端到端延迟</span><i>LATENCY</i></div><div class="metric-value"><strong id="latencyValue">—</strong><small>ms</small></div><div class="metric-foot"><span id="latencyState" class="good">等待测量</span><span>连续播放优先</span></div></article>
+                  <article class="metric-card panel accent"><div class="metric-label"><span>端到端延迟</span><i>LATENCY</i></div><div class="metric-value"><strong id="latencyValue">—</strong><small>ms</small></div><div class="metric-foot"><span id="latencyState" class="good">等待测量</span><span>连续播放优先</span></div><div class="latency-summary" aria-label="camera-001 本次运行端到端延迟统计"><span>本次平均 <b id="latencyAvg">—</b> ms</span><span>最小 <b id="latencyMin">—</b> ms</span><span>最大 <b id="latencyMax">—</b> ms</span></div></article>
                   <article class="metric-card panel"><div class="metric-label"><span>云端接收帧率</span><i>FPS</i></div><div class="metric-value"><strong id="fpsValue">—</strong><small>FPS</small></div><div class="spark-bars" id="fpsBars"></div></article>
                   <article class="metric-card panel"><div class="metric-label"><span>上行传输速率</span><i>UPLINK</i></div><div class="metric-value"><strong id="bitrateValue">—</strong><small>Mbps</small></div><div class="metric-foot"><span id="qualityLabel">H.265 — Kbps</span><span id="frameSizeLabel">— KB/片段</span></div></article>
                   <article class="metric-card panel compact"><div class="health-row"><span>链路健康度</span><strong id="healthValue">—</strong></div><div class="health-track"><i id="healthBar"></i></div><div class="health-details"><span>丢帧 <b id="dropValue">—</b></span><span>观看端 <b id="viewerValue">0</b></span><span>重连 <b id="reconnectValue">0</b></span></div></article>
                 </div>
-              </div>
-
-              <div class="split-column" data-split-pane="map">
-                <article class="panel split-main">
+                <article class="panel split-main" id="mapPanel">
                   <div class="video-head">
                     <div class="camera-title"><span class="camera-indicator"></span><div><strong>车辆实时位置 · GNSS / CAN</strong><small id="navigationDataSourceTag">数据源：边缘端 GNSS / CAN</small></div></div>
-                    <div class="video-actions"><span id="navigationStatus" class="tag">等待定位数据</span><span id="navigationAge" class="tag">—</span></div>
+                    <div class="video-actions"><span id="navigationStatus" class="tag">等待定位数据</span><span id="navigationAge" class="tag">—</span><button id="mapFullscreenButton" type="button">全屏查看</button></div>
                   </div>
                   <div class="map-shell split-stage" id="mapShell">
                     <div id="vehicleMap" class="vehicle-map" aria-label="车辆实时位置地图"></div>
@@ -252,7 +250,20 @@
                   </div>
                   <div class="split-hint">双击放大</div>
                 </article>
+              </div>
 
+              <div class="split-column" data-split-pane="map">
+                <article class="panel split-main video-panel">
+                  <div class="video-head"><div class="camera-title"><span class="camera-indicator"></span><div><strong>实时摄像头 · camera-002</strong><small id="camera2Profile">等待视频参数</small></div></div><div class="video-actions"><button id="camera2SnapshotButton">保存画面</button><button id="camera2FullscreenButton">全屏查看</button></div></div>
+                  <div class="video-stage split-stage" id="camera2Stage"><video id="camera2Video" class="video-element hidden" muted autoplay playsinline></video><canvas id="camera2Canvas" aria-label="第二路车辆实时视频"></canvas><div class="video-placeholder" id="camera2Placeholder"><div class="signal-symbol"><span></span><span></span><span></span></div><strong>等待 camera-002 视频流</strong><p id="camera2Status">边缘端连接云端后画面将在此出现</p></div><div class="video-overlay top-left"><span class="live-tag"><i></i> LIVE</span><span id="camera2Sequence">SEG —</span></div><div class="video-overlay bottom-left"><span id="camera2Vehicle">VHC-001</span><span id="camera2Timestamp">--:--:--.---</span></div><div class="video-overlay bottom-right">WEBSOCKET / FMP4</div></div>
+                </article>
+                <div class="camera-metrics-title">camera-002 · 视频链路</div>
+                <div class="metrics-row">
+                  <article class="metric-card panel accent"><div class="metric-label"><span>端到端延迟</span><i>LATENCY</i></div><div class="metric-value"><strong id="camera2LatencyValue">—</strong><small>ms</small></div><div class="metric-foot"><span id="camera2LatencyState">等待测量</span><span>播放画面</span></div><div class="latency-summary" aria-label="camera-002 本次运行端到端延迟统计"><span>本次平均 <b id="camera2LatencyAvg">—</b> ms</span><span>最小 <b id="camera2LatencyMin">—</b> ms</span><span>最大 <b id="camera2LatencyMax">—</b> ms</span></div></article>
+                  <article class="metric-card panel"><div class="metric-label"><span>云端接收帧率</span><i>FPS</i></div><div class="metric-value"><strong id="camera2FpsValue">—</strong><small>FPS</small></div><div class="metric-foot"><span>camera-002</span><span id="camera2ViewerCount">观看端 —</span></div></article>
+                  <article class="metric-card panel"><div class="metric-label"><span>上行传输速率</span><i>UPLINK</i></div><div class="metric-value"><strong id="camera2BitrateValue">—</strong><small>Mbps</small></div><div class="metric-foot"><span id="camera2QualityLabel">编码参数待接入</span><span id="camera2FrameSizeLabel">— KB/片段</span></div></article>
+                  <article class="metric-card panel compact"><div class="health-row"><span>链路健康度</span><strong id="camera2HealthValue">—</strong></div><div class="health-track"><i id="camera2HealthBar"></i></div><div class="health-details"><span>丢帧 <b id="camera2DropValue">—</b></span><span>观看端 <b id="camera2ViewerValue">0</b></span><span>重连 <b id="camera2ReconnectValue">0</b></span></div></article>
+                </div>
                 <article class="panel telemetry-panel">
                   <div class="panel-title"><div><p class="eyebrow">DRIVING TELEMETRY</p><h2>车辆行驶数据</h2></div><span class="tag">数据源：GNSS / CAN</span></div>
                   <aside class="driving-telemetry wide" aria-label="车辆实时行驶数据">
@@ -373,6 +384,10 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="/static/body-status.js" defer></script>
     <script src="/static/cockpit.js" defer></script>
+    <script src="/static/navigation-filter.js" defer></script>
+    <script src="/static/latency-stats.js" defer></script>
+    <script src="/static/video-playback-policy.js" defer></script>
     <script src="/static/app.js" defer></script>
+    <script src="/static/dual-camera.js" defer></script>
   </body>
 </html>

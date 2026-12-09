@@ -1,7 +1,7 @@
 # Python caches and tooling
-__pycache__/
+**/__pycache__/
 *.py[cod]
-.pytest_cache/
+**/.pytest_cache/
 .coverage
 htmlcov/
 *.egg-info/
@@ -10,6 +10,7 @@ dist/
 
 # Local environments and secrets
 .env
+.tls/
 .env.*
 !.env.example
 .venv/

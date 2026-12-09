@@ -16,9 +16,11 @@ from urllib.request import Request, urlopen
 try:
     from .bluetooth_control_protocol import make_command, make_message, parse_ack, parse_message_ack
     from .bluetooth_time_sync import ClockSynchronizer, parse_response, parse_timed_telemetry
+    from .network_interface import interface_for_address
 except ImportError:  # Direct execution from jetson_edge/.
     from bluetooth_control_protocol import make_command, make_message, parse_ack, parse_message_ack
     from bluetooth_time_sync import ClockSynchronizer, parse_response, parse_timed_telemetry
+    from network_interface import interface_for_address
 
 
 DEDUP_WINDOW_SECONDS = 10.0
@@ -433,7 +435,10 @@ def main():
     timeout_seconds = float(os.getenv("BLUETOOTH_HTTP_TIMEOUT_SECONDS", "5"))
     source_prefix = os.getenv("BLUETOOTH_SOURCE_PREFIX", "S32K344-ETH").strip() or "S32K344-ETH"
     device_host = os.getenv("BLUETOOTH_DEVICE_HOST", "192.168.4.20").strip()
-    network_interface = os.getenv("BLUETOOTH_NETWORK_INTERFACE", "eno1").strip() or "eno1"
+    network_interface = interface_for_address(
+        os.getenv("BLUETOOTH_JETSON_ADDRESS", "192.168.4.100"),
+        os.getenv("BLUETOOTH_NETWORK_INTERFACE", ""),
+    )
     jetson_address = os.getenv("BLUETOOTH_JETSON_ADDRESS", "192.168.4.100").strip()
     diagnostic_interval = max(1.0, float(
         os.getenv("BLUETOOTH_DIAGNOSTIC_INTERVAL_SECONDS", "5")

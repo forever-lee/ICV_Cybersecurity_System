@@ -11,24 +11,49 @@
     'video/mp4; codecs="hvc1.1.6.L123.B0"',
     'video/mp4; codecs="hev1"',
   ];
-  // Continuity-first playback: cpolar and mobile uplinks commonly deliver
-  // one-second fragments in short bursts.  Keep enough decoded media ahead
-  // of the playhead to absorb that jitter instead of seeking every second.
-  const H264_TARGET_BUFFER_SECONDS = 3;
-  const H264_RESUME_BUFFER_SECONDS = 2;
-  const H264_MAX_PENDING_SECONDS = 20;
-  const H264_MAX_SEQUENCE_LAG = 20;
-  const H264_SEQUENCE_LAG_GRACE_MS = 15000;
-  const H264_RECOVERY_COOLDOWN_MS = 6000;
-  const H264_CONNECT_GRACE_MS = 7000;
-  const H264_CATCHUP_BUFFER_SECONDS = 6;
-  const H264_CATCHUP_PLAYBACK_RATE = 1.04;
-  const H264_MAX_BUFFER_AHEAD_SECONDS = 20;
-  const H264_BUFFER_LAG_GRACE_MS = 15000;
-  const H264_SEEK_RECOVERY_MS = 5000;
-  const H264_MAX_END_TO_END_LATENCY_MS = 10000;
-  const H264_LATENCY_RECOVERY_GRACE_MS = 5000;
-  const H264_LATENCY_RECOVERY_COOLDOWN_MS = 30000;
+  // Keep navigation usable while static files are being uploaded to ECS one by one.
+  // app.js also provides the shared policy if the separate policy file is absent.
+  const playbackPolicy = window.VShieldVideoPlaybackPolicy || (window.VShieldVideoPlaybackPolicy = Object.freeze({
+    TARGET_BUFFER_SECONDS: 1,
+    RESUME_BUFFER_SECONDS: 1,
+    MAX_PENDING_SECONDS: 20,
+    MAX_SEQUENCE_LAG: 20,
+    SEQUENCE_LAG_GRACE_MS: 15000,
+    RECOVERY_COOLDOWN_MS: 6000,
+    CONNECT_GRACE_MS: 7000,
+    CATCHUP_BUFFER_SECONDS: 6,
+    CATCHUP_PLAYBACK_RATE: 1.04,
+    MAX_BUFFER_AHEAD_SECONDS: 20,
+    BUFFER_LAG_GRACE_MS: 15000,
+    SEEK_RECOVERY_MS: 5000,
+    MAX_END_TO_END_LATENCY_MS: 10000,
+    LATENCY_RECOVERY_GRACE_MS: 5000,
+    LATENCY_RECOVERY_COOLDOWN_MS: 30000,
+    startTime(start, end) {
+      return Math.max(start, end - Math.min(this.TARGET_BUFFER_SECONDS, end - start - 0.2));
+    },
+    sequenceLag(newest, current) {
+      if (!Number.isInteger(newest) || !Number.isInteger(current)) return 0;
+      const distance = (newest - current) >>> 0;
+      return distance < 0x80000000 ? distance : 0;
+    },
+  }));
+  const H264_TARGET_BUFFER_SECONDS = playbackPolicy.TARGET_BUFFER_SECONDS;
+  const H264_RESUME_BUFFER_SECONDS = playbackPolicy.RESUME_BUFFER_SECONDS;
+  const H264_MAX_PENDING_SECONDS = playbackPolicy.MAX_PENDING_SECONDS;
+  const H264_MAX_SEQUENCE_LAG = playbackPolicy.MAX_SEQUENCE_LAG;
+  const H264_SEQUENCE_LAG_GRACE_MS = playbackPolicy.SEQUENCE_LAG_GRACE_MS;
+  const H264_RECOVERY_COOLDOWN_MS = playbackPolicy.RECOVERY_COOLDOWN_MS;
+  const H264_CONNECT_GRACE_MS = playbackPolicy.CONNECT_GRACE_MS;
+  const H264_CATCHUP_BUFFER_SECONDS = playbackPolicy.CATCHUP_BUFFER_SECONDS;
+  const H264_CATCHUP_PLAYBACK_RATE = playbackPolicy.CATCHUP_PLAYBACK_RATE;
+  const H264_MAX_BUFFER_AHEAD_SECONDS = playbackPolicy.MAX_BUFFER_AHEAD_SECONDS;
+  const H264_BUFFER_LAG_GRACE_MS = playbackPolicy.BUFFER_LAG_GRACE_MS;
+  const H264_SEEK_RECOVERY_MS = playbackPolicy.SEEK_RECOVERY_MS;
+  const H264_MAX_END_TO_END_LATENCY_MS = playbackPolicy.MAX_END_TO_END_LATENCY_MS;
+  const H264_LATENCY_RECOVERY_GRACE_MS = playbackPolicy.LATENCY_RECOVERY_GRACE_MS;
+  const H264_LATENCY_RECOVERY_COOLDOWN_MS = playbackPolicy.LATENCY_RECOVERY_COOLDOWN_MS;
+  const latencyStats = window.VShieldLatencyStats.create(["latencyAvg", "latencyMin", "latencyMax"]);
   const MAP_DEMO_MODE = new URLSearchParams(location.search).get("map_demo") === "1";
   const MAP_DEMO_POINTS = [
     [106.611825, 29.537908],
@@ -82,8 +107,7 @@
   const state = {
     vehicleId: "VHC-001",
     connectGeneration: 0,
-    cameraId: ["camera-001", "camera-002"].includes(new URLSearchParams(location.search).get("camera"))
-      ? new URLSearchParams(location.search).get("camera") : "camera-001",
+    cameraId: "camera-001",
     liveSocket: null, metricsSocket: null, reconnectTimer: null,
     liveConnectedAt: 0, liveRecoveryAt: 0, liveRecoveryTimer: null,
     sequenceLagStartedAt: 0,
@@ -93,9 +117,12 @@
     latestMetrics: {}, currentView: "overview",
     frameQueue: [], decoderBusy: false, playbackTimer: null,
     lastPresentedCaptureAt: 0, lastPlaybackWallAt: 0, playbackLatency: 0,
+    lastPlaybackLatencyAt: 0,
     playbackStarted: false, bufferingStartedAt: 0,
     amap: null, vehicleMap: null, vehicleMarker: null, routeLine: null,
     routePoints: [], routeNavigationPoints: [], pendingNavigation: null, navigationUpdateId: 0,
+    navigationPositionRequestId: 0,
+    navigationFilter: new window.VShieldNavigationFilter.NavigationFilter(),
     navigationSourceKind: null, lastNavigationPointKey: null,
     navigationTrackingActive: false,
     navigationSessionId: null, pendingNavigationHistory: null,
@@ -125,6 +152,8 @@
   video.muted = true;
   video.autoplay = true;
   video.playsInline = true;
+  const MediaSourceType = window.ManagedMediaSource || window.MediaSource;
+  if (window.ManagedMediaSource && MediaSourceType === window.ManagedMediaSource) video.disableRemotePlayback = true;
   $("videoStage").insertBefore(video, canvas);
   const context = canvas.getContext("2d", { alpha: false, desynchronized: true });
   const chart = $("trendChart");
@@ -404,6 +433,13 @@
     });
   }
 
+  function pageViewUrl(view) {
+    const url = new URL(location.href);
+    url.searchParams.delete("camera");
+    url.hash = view;
+    return `${url.pathname}${url.search}${url.hash}`;
+  }
+
   function navigate(view, updateHash = true) {
     if (!VIEW_NAMES[view]) view = "overview";
     state.currentView = view;
@@ -411,7 +447,7 @@
     document.querySelectorAll(".side-link[data-view]").forEach((link) => link.classList.toggle("active", link.dataset.view === view));
     $("currentViewName").textContent = VIEW_NAMES[view];
     document.title = `${VIEW_NAMES[view]} · V-SHIELD`;
-    if (updateHash) history.replaceState(null, "", `${location.pathname}?camera=${encodeURIComponent(state.cameraId)}#${view}`);
+    if (updateHash) history.replaceState(null, "", pageViewUrl(view));
     closeMobileNav();
     const toolBridge = toolBridges[view];
     if (toolBridge) toolBridge.ensureFrame();
@@ -428,7 +464,7 @@
     $("sidebarBackdrop").classList.remove("show");
   }
 
-  // 智能驾驶域：双击视频或地图单独放大，再次双击或按 Esc 还原
+  // 智能驾驶域：双击左侧或右侧区域放大，再次双击或按 Esc 还原
   function setupAdasSplit() {
     const split = $("adasSplit");
     if (!split) return;
@@ -659,7 +695,13 @@
   async function renderNavigationHistory(history, sessionId) {
     state.pendingNavigationHistory = { history, sessionId };
     if (!state.vehicleMap || !state.amap) return;
-    const simplified = simplifyNavigationHistory(history);
+    const filter = new window.VShieldNavigationFilter.NavigationFilter();
+    const alreadyFiltered = history.every((point) => point._mapFiltered);
+    const filteredHistory = alreadyFiltered ? history : history
+      .map((point) => filter.accept(point)).filter(Boolean)
+      .map((point) => ({ ...point, _mapFiltered: true }));
+    if (alreadyFiltered) filteredHistory.forEach((point) => filter.accept(point));
+    const simplified = simplifyNavigationHistory(filteredHistory);
     if (!simplified.length) {
       state.pendingNavigationHistory = null;
       return;
@@ -670,6 +712,7 @@
     state.pendingLiveNavigationPoints = [];
     const positions = await convertNavigationHistory(simplified);
     if (renderId !== state.navigationHistoryRenderId || updateId !== state.navigationUpdateId) return;
+    state.navigationFilter = filter;
 
     if (state.vehicleMarker) state.vehicleMap.remove(state.vehicleMarker);
     if (state.routeLine) state.vehicleMap.remove(state.routeLine);
@@ -713,8 +756,10 @@
   }
 
   function renderNavigationOnMap(navigation) {
-    state.pendingNavigation = navigation;
-    if (!state.vehicleMap || !state.amap) return;
+    if (!state.vehicleMap || !state.amap) {
+      state.pendingNavigation = navigation;
+      return;
+    }
     if (state.navigationHistoryLoading) {
       const lastPending = state.pendingLiveNavigationPoints[state.pendingLiveNavigationPoints.length - 1];
       if (!lastPending || lastPending.captured_at_ms !== navigation.captured_at_ms) {
@@ -722,13 +767,21 @@
       }
       return;
     }
+    if (navigation.source !== "WEB-DEMO" && !navigation._mapFiltered) {
+      navigation = state.navigationFilter.accept(navigation);
+      if (!navigation) return;
+      navigation = { ...navigation, _mapFiltered: true };
+    }
+    state.pendingNavigation = navigation;
     const pointKey = [
       Number(navigation.longitude),
       Number(navigation.latitude),
     ].join(":");
     const updateId = state.navigationUpdateId;
+    const positionRequestId = ++state.navigationPositionRequestId;
     navigationPosition(navigation, (position) => {
-      if (updateId !== state.navigationUpdateId) return;
+      if (updateId !== state.navigationUpdateId
+        || positionRequestId !== state.navigationPositionRequestId) return;
       if (!state.vehicleMarker) {
         const demoMarker = state.navigationSourceKind === "demo";
         const markerContent = createVehicleMarkerContent(demoMarker);
@@ -859,6 +912,7 @@
     const sourceKind = demoNavigation ? "demo" : "edge";
     if (state.navigationSourceKind && state.navigationSourceKind !== sourceKind) {
       state.routePoints = [];
+      state.navigationFilter.reset();
       if (state.vehicleMap) {
         if (state.vehicleMarker) state.vehicleMap.remove(state.vehicleMarker);
         if (state.routeLine) state.vehicleMap.remove(state.routeLine);
@@ -940,6 +994,7 @@
     state.pendingLiveNavigationPoints = [];
     state.routePoints = [];
     state.routeNavigationPoints = [];
+    state.navigationFilter.reset();
     state.lastNavigationPointKey = null;
     state.navigationTrackingActive = false;
     state.navigationSessionId = null;
@@ -1029,9 +1084,9 @@
 
   function mediaMimeFromInit(buffer) {
     if (initContainsFourCc(buffer, "hvcC") || initContainsFourCc(buffer, "hvc1") || initContainsFourCc(buffer, "hev1")) {
-      return HEVC_MIMES.find((mime) => MediaSource.isTypeSupported(mime)) || null;
+      return HEVC_MIMES.find((mime) => MediaSourceType.isTypeSupported(mime)) || null;
     }
-    return MediaSource.isTypeSupported(H264_MIME) ? H264_MIME : null;
+    return MediaSourceType.isTypeSupported(H264_MIME) ? H264_MIME : null;
   }
 
   function ensureMediaSourceBuffer() {
@@ -1061,7 +1116,7 @@
   function prepareMediaSource(mime = null, preserveLastFrame = false) {
     destroyMediaSource(preserveLastFrame);
     state.mediaMime = mime;
-    const mediaSource = new MediaSource();
+    const mediaSource = new MediaSourceType();
     state.mediaSource = mediaSource;
     state.mediaUrl = URL.createObjectURL(mediaSource);
     video.src = state.mediaUrl;
@@ -1153,7 +1208,7 @@
       const ahead = Math.max(0, end - (video.currentTime || start));
       const bufferedDuration = end - start;
       if (!state.h264Started && bufferedDuration >= H264_TARGET_BUFFER_SECONDS) {
-        video.currentTime = Math.max(start, end - Math.min(H264_TARGET_BUFFER_SECONDS, bufferedDuration - 0.2));
+        video.currentTime = playbackPolicy.startTime(start, end);
         state.h264Started = true;
         state.h264Rebuffering = false;
         video.play().catch(() => {});
@@ -1176,6 +1231,9 @@
   video.addEventListener("playing", () => {
     state.h264Active = true;
     state.h264Rebuffering = false;
+    if (state.decoderAccelerationLabel === "解码能力未确认") {
+      state.decoderAccelerationLabel = "画面已播放 · 解码方式未知";
+    }
     refreshH264StreamProfile();
     video.classList.remove("hidden");
     canvas.style.display = "none";
@@ -1209,11 +1267,13 @@
   });
 
   video.addEventListener("timeupdate", () => {
-    if (!state.h264Active || !state.latestMediaCreatedAt) return;
+    if (!state.h264Active || !state.latestMediaCreatedAt || video.paused) return;
     let ahead = 0;
     if (video.buffered.length) ahead = Math.max(0, video.buffered.end(video.buffered.length - 1) - video.currentTime);
     const latency = Math.max(0, Date.now() - state.latestMediaCreatedAt + ahead * 1000);
     state.playbackLatency = latency;
+    state.lastPlaybackLatencyAt = Date.now();
+    latencyStats.observe(latency);
     $("latencyValue").textContent = Math.round(latency);
     updateLatencyState(latency);
     monitorEndToEndLatency(latency);
@@ -1227,7 +1287,7 @@
     closeSockets();
     state.wifiMetricsAt = 0;
     updateWifi(state.latestMetrics.wifi || {});
-    const fmp4Supported = "MediaSource" in window;
+    const fmp4Supported = Boolean(MediaSourceType);
     resetPlayback({ resetMedia: !fmp4Supported, preserveLastFrame });
     setConnection(false, "正在连接");
     if (fmp4Supported) prepareMediaSource(null, preserveLastFrame);
@@ -1295,9 +1355,7 @@
   }
 
   function sequenceLag(newest, current) {
-    if (!Number.isInteger(newest) || !Number.isInteger(current)) return 0;
-    const distance = (newest - current) >>> 0;
-    return distance < 0x80000000 ? distance : 0;
+    return playbackPolicy.sequenceLag(newest, current);
   }
 
   function requestLiveRecovery(
@@ -1463,6 +1521,9 @@
     state.lastPresentedCaptureAt = 0;
     state.lastPlaybackWallAt = 0;
     state.playbackLatency = 0;
+    state.lastPlaybackLatencyAt = 0;
+    $("latencyValue").textContent = "—";
+    $("latencyState").textContent = "等待播放画面";
     state.playbackStarted = false;
     state.bufferingStartedAt = 0;
     clearTimeout(state.playbackTimer);
@@ -1531,6 +1592,7 @@
     const now = Date.now();
     const latency = Math.max(0, now - frame.capturedAt);
     state.playbackLatency = latency;
+    state.lastPlaybackLatencyAt = now;
     state.lastFrameAt = now;
     state.lastPresentedCaptureAt = frame.capturedAt;
     state.lastPlaybackWallAt = performance.now();
@@ -1543,6 +1605,7 @@
     const bufferedSeconds = Number(state.latestMetrics.send_queue_seconds || 0);
     $("streamProfile").textContent = `${frame.width} × ${frame.height} · JPEG Q${frame.quality} · ${bufferedSeconds.toFixed(1)}s 缓冲`;
     $("latencyValue").textContent = Math.round(latency);
+    latencyStats.observe(latency);
     updateLatencyState(latency);
     setConnection(true, "车端在线");
   }
@@ -1595,8 +1658,10 @@
       state.decoderAccelerationLabel = capability.supported && capability.powerEfficient
         ? "硬件解码"
         : capability.supported
-          ? "未检测到硬件解码"
-          : "浏览器不支持该解码配置";
+          ? "硬件解码未确认"
+          : video.videoWidth && video.readyState >= 2
+            ? "画面已播放 · 解码方式未知"
+            : "解码能力未确认";
     } catch (_) {
       if (state.decoderCapabilityKey !== capabilityKey) return;
       state.decoderAccelerationLabel = "解码方式未知";
@@ -1617,7 +1682,16 @@
     else if (Date.now() - state.lastFrameAt > 3500) setConnection(false, "等待车端");
     const fps = Number(metrics.fps || metrics.encoded_fps || state.frameTimes.length || 0);
     const kbps = Number(metrics.upload_kbps || 0);
-    const latency = Math.max(Number(metrics.ingest_latency_ms || 0), state.playbackLatency || 0);
+    const playbackFresh = state.lastPlaybackLatencyAt
+      && Date.now() - state.lastPlaybackLatencyAt < 3000;
+    const latency = playbackFresh
+      ? Math.max(Number(metrics.ingest_latency_ms || 0), state.playbackLatency || 0)
+      : Number(metrics.ingest_latency_ms || 0);
+    if (!playbackFresh) {
+      $("latencyValue").textContent = "—";
+      $("latencyState").textContent = "等待播放画面";
+      $("latencyState").className = "";
+    }
     $("fpsValue").textContent = fps ? fps.toFixed(1) : "—";
     $("bitrateValue").textContent = kbps ? (kbps / 1000).toFixed(2) : "—";
     const h264 = String(metrics.stream_mode || "").includes("fmp4");
@@ -1675,19 +1749,19 @@
     // Navigation has its own independently supervised uploader.  A vehicle can
     // have fresh GNSS data while every camera/video uplink is disabled, so map
     // rendering must not be gated by the video-derived vehicle online status.
-    const navigationOnline = navigationIsFresh(metrics.navigation);
-    if (!MAP_DEMO_MODE && navigationOnline) {
+    if (!MAP_DEMO_MODE) {
       const sessionId = metrics.navigation_session_id || "legacy";
       if (sessionId !== state.navigationSessionId) {
         resetNavigationView();
         state.navigationSessionId = sessionId;
       }
-      if (Array.isArray(metrics.navigation_history)) {
+      // A fresh metrics connection includes the current session's full route.
+      // Restore it even when the latest GNSS fix is stale, so a page refresh
+      // does not erase the route from the map.
+      if (Array.isArray(metrics.navigation_history) && metrics.navigation_history.length) {
         renderNavigationHistory(metrics.navigation_history, sessionId);
       }
       applyPreferredNavigation();
-    } else if (!MAP_DEMO_MODE && state.navigationTrackingActive) {
-      resetNavigationView();
     }
     updateBluetooth(metrics.bluetooth || {});
     updateWifi(metrics.wifi || {});
@@ -2763,17 +2837,19 @@
     const link = document.createElement("a"); link.download = `${state.vehicleId}-${Date.now()}.jpg`; link.href = canvas.toDataURL("image/jpeg", .94); link.click(); toast("当前画面已保存");
   });
   $("fullscreenButton").addEventListener("click", () => { const target = $("videoStage"); if (document.fullscreenElement) document.exitFullscreen(); else target.requestFullscreen().catch(() => toast("浏览器未允许全屏显示")); });
-  $("cameraSelect").value = state.cameraId;
-  $("cameraTitle").textContent = state.cameraId;
-  $("cameraSelect").addEventListener("change", (event) => {
-    state.cameraId = event.target.value;
-    $("cameraTitle").textContent = state.cameraId;
-    history.replaceState(null, "", `${location.pathname}?camera=${encodeURIComponent(state.cameraId)}#${state.currentView}`);
-    connect();
+  $("mapFullscreenButton").addEventListener("click", () => {
+    const target = $("mapPanel");
+    if (document.fullscreenElement === target) document.exitFullscreen();
+    else target.requestFullscreen().catch(() => toast("浏览器未允许全屏显示"));
+  });
+  document.addEventListener("fullscreenchange", () => {
+    $("mapFullscreenButton").textContent = document.fullscreenElement === $("mapPanel") ? "退出全屏" : "全屏查看";
+    requestAnimationFrame(() => state.vehicleMap?.resize());
   });
 
   $("vehicleSelect").addEventListener("change", (event) => {
     state.vehicleId = event.target.value; $("overlayVehicle").textContent = state.vehicleId;
+    latencyStats.reset();
     state.liveRecoveryAt = 0;
     state.latencyThresholdStartedAt = 0;
     state.latencyRecoveryAt = 0;
@@ -2783,7 +2859,7 @@
     state.wifiClearBeforeMs = 0; state.wifiClearBaseCount = 0; state.wifiClearBaseAlertCount = 0;
     resetNavigationView();
     bodyStatusDataSource.reset();
-    history.replaceState(null, "", `${location.pathname}?camera=${encodeURIComponent(state.cameraId)}#${state.currentView}`);
+    history.replaceState(null, "", pageViewUrl(state.currentView));
     renderDomainPages(); setupDomainOpenButtons(); setupBodyDemo(); setupBodyCanoeAttack(); setupBodyTransmissionControls(); connect();
   });
 

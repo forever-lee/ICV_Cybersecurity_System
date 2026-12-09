@@ -253,6 +253,8 @@ body { font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; t
 .vehicle-location-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(310px, .65fr); min-height: 382px; border-top: 1px solid var(--line); }
 .map-shell { position: relative; min-width: 0; min-height: 382px; overflow: hidden; background: #f4f7fb; }
 .vehicle-map { position: absolute; inset: 0; }
+#mapPanel:fullscreen { width: 100vw; height: 100vh; max-width: none; background: #081b2b; }
+#mapPanel:fullscreen #mapShell { flex: 1; height: auto; min-height: 0; }
 .map-placeholder { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; text-align: center; padding: 28px; color: #1d3345; background: linear-gradient(135deg, #fff, #f3f7fb); transition: opacity .25s; }
 .map-placeholder.hidden { opacity: 0; pointer-events: none; }
 .map-placeholder.error i { border-color: var(--amber); box-shadow: 0 0 0 8px rgba(242,184,75,.07); }
@@ -721,9 +723,10 @@ body { font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; t
 .wifi-control-panel button:disabled { opacity:.45; cursor:not-allowed; }
 @media(max-width:700px) { .wifi-control-panel { align-items:flex-start; flex-direction:column; } }
 
-/* ── 智能驾驶域：左右分栏（左视频 / 右位置） ───────────────────────── */
+/* ── 智能驾驶域：左右分栏（双视频与下方地图、遥测） ───────────────────────── */
 .adas-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .split-column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.camera-metrics-title { color: #85aabc; font-size: 11px; font-weight: 600; letter-spacing: .08em; padding: 2px 2px 0; }
 .split-main { position: relative; overflow: hidden; display: flex; flex-direction: column; }
 .split-main .split-stage { height: clamp(320px, 40vh, 520px); min-height: 0; }
 .split-main .video-stage.split-stage { aspect-ratio: auto; }
@@ -739,6 +742,8 @@ body { font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; t
 .adas-split[data-focus="video"] .split-main .split-hint { opacity: 1; bottom: 36px; }
 .metrics-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .metrics-row .metric-card { min-height: 96px; padding: 12px 14px; }
+.latency-summary { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(111,171,219,.12); color: #83a4b7; font-size: 10px; font-variant-numeric: tabular-nums; }
+.latency-summary b { color: #d6f6ff; font-weight: 600; }
 .telemetry-panel { padding: 0; overflow: hidden; }
 .telemetry-panel .panel-title { padding: 12px 16px; }
 .driving-telemetry.wide { border-left: 0; border-top: 1px solid var(--line); padding: 16px 18px; gap: 14px; }

@@ -65,12 +65,30 @@ class SharedStream:
     encoded_fragments: int = 0
     encoded_bytes: int = 0
     dropped_fragments: int = 0
+    last_uploaded_sequence: int = None
     capture_reconnects: int = 0
     source_status: str = "starting"
     encoder: str = ""
     pipeline: str = ""
     lock: threading.Lock = field(default_factory=threading.Lock)
     stop: threading.Event = field(default_factory=threading.Event)
+
+
+def append_media_fragment(shared, created, payload):
+    """Count an eviction only when the evicted fragment was never uploaded."""
+    with shared.lock:
+        shared.sequence = (shared.sequence + 1) & 0xFFFFFFFF
+        if (
+            len(shared.fragments) == shared.fragments.maxlen
+            and (
+                shared.last_uploaded_sequence is None
+                or shared.fragments[0][0] > shared.last_uploaded_sequence
+            )
+        ):
+            shared.dropped_fragments += 1
+        shared.fragments.append((shared.sequence, created, payload))
+        shared.encoded_fragments += 1
+        shared.encoded_bytes += len(payload)
 
 
 class Mp4BoxParser:
@@ -763,13 +781,7 @@ def capture_loop(shared, args):
             capture_diagnostics["last_fragment_at"] = time.monotonic()
             if capture_diagnostics["fragments"] == 1:
                 LOGGER.info("fmp4_first_fragment bytes=%s", len(payload))
-            with shared.lock:
-                shared.sequence = (shared.sequence + 1) & 0xFFFFFFFF
-                if len(shared.fragments) == shared.fragments.maxlen:
-                    shared.dropped_fragments += 1
-                shared.fragments.append((shared.sequence, created, payload))
-                shared.encoded_fragments += 1
-                shared.encoded_bytes += len(payload)
+            append_media_fragment(shared, created, payload)
 
         parser = Mp4BoxParser(on_init, on_fragment)
         try:
@@ -911,6 +923,8 @@ async def upload_loop(shared, args):
                             packet = pack_fmp4(FMP4_KIND_MEDIA, sequence, created, payload)
                             await asyncio.wait_for(socket.send(packet), timeout=args.send_timeout)
                             last_sequence = sequence
+                            with shared.lock:
+                                shared.last_uploaded_sequence = sequence
                             sent_bytes += len(packet)
                             sent_fragments += 1
                     now = time.monotonic()
