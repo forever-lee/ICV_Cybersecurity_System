@@ -127,10 +127,23 @@ def test_trigger_preserves_selected_attack_type(monkeypatch):
             return {"attack": "door_fl_tamper", "attack_type": "UDS"}
 
     monkeypatch.setattr(server, "registry", server.Registry())
-    monkeypatch.setattr(server, "CANOE_AGENT_AUTOSTART_ON_ATTACK", False)
+    state = server.registry.get("VHC-TYPE")
+    state.body_canoe_agent_last_seen_ms = server.now_ms()
     result = run_async(server.trigger_body_canoe_attack("VHC-TYPE", JsonRequest()))
     assert result["command"]["attack_type"] == "UDS"
     assert result["body"]["canoe_attack"]["attack_type"] == "UDS"
+
+
+def test_trigger_requires_manually_connected_canoe_agent(monkeypatch):
+    class JsonRequest:
+        async def json(self):
+            return {"attack": "door_fl_tamper"}
+
+    monkeypatch.setattr(server, "registry", server.Registry())
+    with pytest.raises(server.HTTPException) as error:
+        run_async(server.trigger_body_canoe_attack("VHC-OFFLINE", JsonRequest()))
+    assert error.value.status_code == 503
+    assert server.registry.get("VHC-OFFLINE").body_canoe_attack_command is None
 
 
 def test_trigger_rejects_unlisted_attack_type(monkeypatch):

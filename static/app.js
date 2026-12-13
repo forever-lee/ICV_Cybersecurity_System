@@ -265,7 +265,7 @@
                 <option>有线通信协议及接口攻击</option>
               </select>
             </label>
-            <button data-body-canoe-attack><i>!</i><span>CANoe 发起篡改攻击</span><small>每次点击仅发送一组 0x211 基线/篡改帧</small></button>
+            <button data-body-canoe-attack><i>!</i><span>CANoe 发起篡改攻击</span><small>先手动打开工程、启动测量和代理；每次点击提交一次命令</small></button>
           </div>
           <div class="body-intrusion-latest" data-body-canoe-state>尚未创建攻击命令</div>
           <div class="body-intrusion-detail" data-body-canoe-detail hidden>
@@ -2916,17 +2916,16 @@
               body: JSON.stringify({ attack: "door_fl_tamper", attack_type: attackType }),
             },
           );
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          if (!response.ok) {
+            const failure = await response.json().catch(() => ({}));
+            throw new Error(failure.detail || `HTTP ${response.status}`);
+          }
           const data = await response.json();
           accepted = true;
           renderBodyProtocol(data.body || {});
-          if (data.agent_launch?.started) {
-            toast(`正在自动启动 CANoe 和代理，随后执行${attackType}`);
-          } else {
-            toast(`${attackType}命令已创建，CANoe 代理正在领取`);
-          }
-        } catch (_) {
-          toast("CANoe 攻击命令创建失败或已有命令正在执行");
+          toast(`${attackType}命令已提交，已连接的 CANoe 代理正在领取`);
+        } catch (error) {
+          toast(`CANoe 命令未提交：${error.message || "连接云端失败"}`);
         } finally {
           if (!accepted) button.disabled = false;
           button.classList.remove("loading");

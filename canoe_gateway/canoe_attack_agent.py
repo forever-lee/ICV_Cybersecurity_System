@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Poll cloud attack commands and trigger the local CANoe CAPL node via COM."""
 
+import csv
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -16,7 +18,6 @@ except ImportError:
 
 
 POLL_SECONDS = 0.5
-START_TIMEOUT_SECONDS = 20.0
 INJECTION_START_TIMEOUT_SECONDS = 3.0
 INJECTION_FINISH_TIMEOUT_SECONDS = 8.0
 
@@ -57,11 +58,32 @@ def canoe_variable(application, variable_name):
     return namespace.Variables(variable_name)
 
 
-def open_canoe(config_path):
-    # CANoe is effectively a single automation server on many installations.
-    # Reuse an already-open matching configuration instead of blocking while
-    # trying to open the same file through a second DispatchEx instance.
-    application = win32com.client.Dispatch("CANoe.Application")
+def running_canoe_pids():
+    result = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq CANoe64.exe", "/FO", "CSV", "/NH"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    pids = set()
+    for row in csv.reader(result.stdout.splitlines()):
+        if len(row) >= 2 and row[0].casefold() == "canoe64.exe":
+            pids.add(int(row[1]))
+    return pids
+
+
+def attach_canoe(config_path):
+    # CANoe 15 may have a running COM server without a ROT entry. Only use
+    # Dispatch after confirming that the operator already opened CANoe.
+    existing_pids = running_canoe_pids()
+    if not existing_pids:
+        raise RuntimeError("CANoe 未打开；请先手动打开工程并启动 Measurement")
+    try:
+        application = win32com.client.GetActiveObject("CANoe.Application")
+    except Exception:
+        application = win32com.client.Dispatch("CANoe.Application")
+    if not running_canoe_pids().intersection(existing_pids):
+        raise RuntimeError("原有 CANoe 已关闭；代理不会连接新启动的实例")
     current_config = ""
     try:
         current_config = str(application.Configuration.FullName or "")
@@ -73,20 +95,13 @@ def open_canoe(config_path):
         == os.path.normcase(os.path.abspath(str(config_path)))
     )
     if not same_config:
-        if application.Measurement.Running:
-            raise RuntimeError(
-                "CANoe 正在运行其他配置，请先停止并关闭该配置：{}".format(
-                    current_config or "未知配置"
-                )
+        raise RuntimeError(
+            "当前 CANoe 工程与 CANOE_CONFIG_PATH 不一致：{}".format(
+                current_config or "未知配置"
             )
-        application.Open(str(config_path))
+        )
     if not application.Measurement.Running:
-        application.Measurement.Start()
-    wait_until(
-        lambda: bool(application.Measurement.Running),
-        START_TIMEOUT_SECONDS,
-        "CANoe Measurement 启动",
-    )
+        raise RuntimeError("CANoe Measurement 未运行；请先手动点击黄色闪电按钮")
     request_variable = canoe_variable(application, "AttackRequest")
     state_variable = canoe_variable(application, "AttackState")
     return application, request_variable, state_variable
@@ -121,9 +136,9 @@ def main():
     base_url = "{}/api/vehicles/{}/body/canoe-attack".format(cloud_url, vehicle_id)
     next_url = base_url + "/next"
     ack_url = base_url + "/ack"
-    print("正在启动 CANoe 并打开：{}".format(config_path))
-    application, attack_request, attack_state = open_canoe(config_path)
-    print("CANoe Measurement 已运行，开始轮询云端攻击命令")
+    print("正在连接已打开的 CANoe：{}".format(config_path))
+    application, attack_request, attack_state = attach_canoe(config_path)
+    print("已连接运行中的 CANoe Measurement，开始轮询云端命令")
     last_sequence = 0
 
     try:

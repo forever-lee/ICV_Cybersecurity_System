@@ -15,9 +15,7 @@ import random
 import re
 import secrets
 import socket
-import subprocess
 import sys
-import threading
 import time
 from collections import deque
 from contextlib import ExitStack
@@ -108,19 +106,6 @@ BODY_CANOE_ATTACK_TYPES = (
     "有线通信协议及接口攻击",
 )
 BODY_CANOE_DEFAULT_ATTACK_TYPE = "CAN消息重放"
-CANOE_AGENT_AUTOSTART_ON_ATTACK = os.getenv(
-    "CANOE_AGENT_AUTOSTART_ON_ATTACK", "0"
-).strip().lower() in {"1", "true", "yes", "on"}
-CANOE_CONFIG_PATH = Path(os.getenv(
-    "CANOE_CONFIG_PATH", str(BASE_DIR / "canoe_gateway" / "canoe_attack.cfg")
-)).expanduser().resolve()
-CANOE_AGENT_CLOUD_URL = os.getenv(
-    "CANOE_AGENT_CLOUD_URL", "http://127.0.0.1:8001"
-).strip().rstrip("/")
-CANOE_AGENT_VEHICLE_ID = os.getenv("CANOE_AGENT_VEHICLE_ID", "VHC-001").strip()
-CANOE_AGENT_LOG_PATH = Path(os.getenv(
-    "CANOE_AGENT_LOG_PATH", str(BASE_DIR / "logs" / "canoe_attack_agent.log")
-)).expanduser().resolve()
 MAX_COMPARISON_IMAGE_BYTES = int(os.getenv("MAX_COMPARISON_IMAGE_BYTES", str(MAX_FRAME_BYTES)))
 HMI_COMPARISON_PATH = os.getenv("HMI_COMPARISON_PATH", "").strip()
 CAN_FLOW_MAX_REPLAY_FRAMES = max(
@@ -144,9 +129,6 @@ HMI_COMPARISON_RUNTIME = {
     "loaded_at_ms": 0,
 }
 
-_CANOE_AGENT_PROCESS = None
-_CANOE_AGENT_LOG_HANDLE = None
-_CANOE_AGENT_LOCK = threading.Lock()
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -481,9 +463,16 @@ class VehicleState:
             if requested_at_ms and snapshot_at_ms - requested_at_ms >= BODY_CANOE_ATTACK_TIMEOUT_MS:
                 canoe_attack["status"] = "timeout"
                 canoe_attack["completed_at_ms"] = snapshot_at_ms
-                canoe_attack["error"] = "{}秒内未收到K3/Jetson真实篡改报文".format(
+                timeout_prefix = "{}秒超时：".format(
                     max(1, BODY_CANOE_ATTACK_TIMEOUT_MS // 1000)
                 )
+                if (not self.body_canoe_agent_last_seen_ms or
+                        snapshot_at_ms - self.body_canoe_agent_last_seen_ms >= 15000):
+                    canoe_attack["error"] = timeout_prefix + "CANoe代理已离线；请检查Measurement和代理进程"
+                elif canoe_attack.get("baseline_hex") is None:
+                    canoe_attack["error"] = timeout_prefix + "未收到板端回传的0x211基线帧；请检查CAN1接线和Jetson上传"
+                else:
+                    canoe_attack["error"] = timeout_prefix + "只收到0x211基线帧，未收到可对比的第二帧"
         if canoe_attack:
             restore_due_at_ms = int(canoe_attack.get("restore_due_at_ms") or 0)
             canoe_attack["active"] = bool(
@@ -747,97 +736,6 @@ def get_hmi_compare_function():
     _HMI_COMPARE_SOURCE = source_path
     LOGGER.info("hmi_comparison_loaded source=%s", source_path)
     return _HMI_COMPARE_FUNCTION
-
-
-def canoe_agent_process_running():
-    process = _CANOE_AGENT_PROCESS
-    return bool(process is not None and process.poll() is None)
-
-
-def ensure_canoe_agent_started():
-    """Start the local CANoe bridge on demand from the Web attack button."""
-    global _CANOE_AGENT_PROCESS, _CANOE_AGENT_LOG_HANDLE
-
-    if os.name != "nt":
-        raise RuntimeError("CANoe自动启动仅支持安装CANoe的Windows主机")
-    if not CANOE_CONFIG_PATH.is_file():
-        raise RuntimeError("找不到CANoe配置：{}".format(CANOE_CONFIG_PATH))
-    script_path = BASE_DIR / "canoe_gateway" / "canoe_attack_agent.py"
-    if not script_path.is_file():
-        raise RuntimeError("找不到CANoe代理：{}".format(script_path))
-
-    with _CANOE_AGENT_LOCK:
-        if canoe_agent_process_running():
-            return {
-                "started": False,
-                "already_running": True,
-                "pid": _CANOE_AGENT_PROCESS.pid,
-            }
-
-        if _CANOE_AGENT_LOG_HANDLE is not None:
-            try:
-                _CANOE_AGENT_LOG_HANDLE.close()
-            except Exception:
-                pass
-            _CANOE_AGENT_LOG_HANDLE = None
-
-        CANOE_AGENT_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        _CANOE_AGENT_LOG_HANDLE = CANOE_AGENT_LOG_PATH.open(
-            "a", encoding="utf-8", buffering=1
-        )
-        environment = os.environ.copy()
-        environment.update({
-            "CLOUD_HTTP_URL": CANOE_AGENT_CLOUD_URL,
-            "VEHICLE_ID": CANOE_AGENT_VEHICLE_ID,
-            "VEHICLE_INGEST_TOKEN": INGEST_TOKEN,
-            "CANOE_CONFIG_PATH": str(CANOE_CONFIG_PATH),
-            "PYTHONUNBUFFERED": "1",
-        })
-        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        try:
-            _CANOE_AGENT_PROCESS = subprocess.Popen(
-                [sys.executable, str(script_path)],
-                cwd=str(BASE_DIR),
-                env=environment,
-                stdin=subprocess.DEVNULL,
-                stdout=_CANOE_AGENT_LOG_HANDLE,
-                stderr=subprocess.STDOUT,
-                creationflags=creationflags,
-            )
-        except Exception:
-            _CANOE_AGENT_LOG_HANDLE.close()
-            _CANOE_AGENT_LOG_HANDLE = None
-            raise
-        LOGGER.info(
-            "canoe_agent_started pid=%s config=%s log=%s",
-            _CANOE_AGENT_PROCESS.pid,
-            CANOE_CONFIG_PATH,
-            CANOE_AGENT_LOG_PATH,
-        )
-        return {
-            "started": True,
-            "already_running": False,
-            "pid": _CANOE_AGENT_PROCESS.pid,
-            "log_path": str(CANOE_AGENT_LOG_PATH),
-        }
-
-
-def stop_managed_canoe_agent():
-    global _CANOE_AGENT_PROCESS, _CANOE_AGENT_LOG_HANDLE
-    with _CANOE_AGENT_LOCK:
-        if canoe_agent_process_running():
-            _CANOE_AGENT_PROCESS.terminate()
-            try:
-                _CANOE_AGENT_PROCESS.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                _CANOE_AGENT_PROCESS.kill()
-        _CANOE_AGENT_PROCESS = None
-        if _CANOE_AGENT_LOG_HANDLE is not None:
-            try:
-                _CANOE_AGENT_LOG_HANDLE.close()
-            except Exception:
-                pass
-        _CANOE_AGENT_LOG_HANDLE = None
 
 
 def comparison_runtime_snapshot():
@@ -1523,13 +1421,6 @@ async def start_hmi_comparison_runtime():
     await asyncio.to_thread(initialize_hmi_comparison)
 
 
-@app.on_event("shutdown")
-async def stop_canoe_agent_runtime():
-    """Do not leave a hidden CANoe bridge process after the cloud exits."""
-
-    await asyncio.to_thread(stop_managed_canoe_agent)
-
-
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     public_path = request.url.path in {
@@ -2035,20 +1926,11 @@ async def trigger_body_canoe_attack(vehicle_id: str, request: Request):
     event_command = state.body_event_command
     if event_command and event_command.get("status") in {"pending", "executing"}:
         raise HTTPException(status_code=409, detail="a body event command is already active")
-    agent_launch = {
-        "enabled": CANOE_AGENT_AUTOSTART_ON_ATTACK,
-        "started": False,
-        "already_running": bool(current_body.get("canoe_agent_online")),
-    }
-    if CANOE_AGENT_AUTOSTART_ON_ATTACK and not current_body.get("canoe_agent_online"):
-        try:
-            agent_launch.update(ensure_canoe_agent_started())
-        except Exception as exc:
-            LOGGER.exception("canoe_agent_autostart_failure")
-            raise HTTPException(
-                status_code=503,
-                detail="CANoe代理自动启动失败：{}".format(exc),
-            )
+    if not current_body.get("canoe_agent_online"):
+        raise HTTPException(
+            status_code=503,
+            detail="CANoe代理未连接；请先手动打开CANoe工程、启动Measurement并运行代理",
+        )
     state.body_canoe_attack_sequence = (state.body_canoe_attack_sequence + 1) & 0x7FFFFFFF
     if state.body_canoe_attack_sequence == 0:
         state.body_canoe_attack_sequence = 1
@@ -2071,7 +1953,6 @@ async def trigger_body_canoe_attack(vehicle_id: str, request: Request):
     return {
         "accepted": True,
         "vehicle_id": state.vehicle_id,
-        "agent_launch": agent_launch,
         "command": dict(state.body_canoe_attack_command),
         "body": state.body_snapshot(),
     }
