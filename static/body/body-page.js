@@ -100,7 +100,7 @@
                 <option>有线通信协议及接口攻击</option>
               </select>
             </label>
-            <button data-body-canoe-attack><i>!</i><span>CANoe 发起篡改攻击</span><small>每次点击仅发送一组 0x211 基线/篡改帧</small></button>
+            <button data-body-canoe-attack><i>!</i><span>CANoe 发起篡改攻击</span><small>先手动打开工程、启动测量和代理；每次点击提交一次命令</small></button>
           </div>
           <div class="body-intrusion-latest" data-body-canoe-state>尚未创建攻击命令</div>
           <div class="body-intrusion-detail" data-body-canoe-detail hidden>

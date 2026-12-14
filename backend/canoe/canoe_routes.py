@@ -29,20 +29,11 @@ async def trigger_body_canoe_attack(vehicle_id: str, request: Request):
     event_command = state.body_event_command
     if event_command and event_command.get("status") in {"pending", "executing"}:
         raise HTTPException(status_code=409, detail="a body event command is already active")
-    agent_launch = {
-        "enabled": CORE.CANOE_AGENT_AUTOSTART_ON_ATTACK,
-        "started": False,
-        "already_running": bool(current_body.get("canoe_agent_online")),
-    }
-    if CORE.CANOE_AGENT_AUTOSTART_ON_ATTACK and not current_body.get("canoe_agent_online"):
-        try:
-            agent_launch.update(CORE.ensure_canoe_agent_started())
-        except Exception as exc:
-            CORE.LOGGER.exception("canoe_agent_autostart_failure")
-            raise HTTPException(
-                status_code=503,
-                detail="CANoe代理自动启动失败：{}".format(exc),
-            )
+    if not current_body.get("canoe_agent_online"):
+        raise HTTPException(
+            status_code=503,
+            detail="CANoe代理未连接；请先手动打开CANoe工程、启动Measurement并运行代理",
+        )
     state.body_canoe_attack_sequence = (state.body_canoe_attack_sequence + 1) & 0x7FFFFFFF
     if state.body_canoe_attack_sequence == 0:
         state.body_canoe_attack_sequence = 1
@@ -65,7 +56,6 @@ async def trigger_body_canoe_attack(vehicle_id: str, request: Request):
     return {
         "accepted": True,
         "vehicle_id": state.vehicle_id,
-        "agent_launch": agent_launch,
         "command": dict(state.body_canoe_attack_command),
         "body": state.body_snapshot(),
     }

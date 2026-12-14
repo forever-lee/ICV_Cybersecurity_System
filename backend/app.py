@@ -15,9 +15,7 @@ import random
 import re
 import secrets
 import socket
-import subprocess
 import sys
-import threading
 import time
 from collections import deque
 from contextlib import ExitStack
@@ -56,7 +54,6 @@ from backend.body.body_service import (
     normalize_raw_can_frame, body_alerts,
 )
 from backend.body.body_blf_monitor import MAX_UPLOAD_BYTES, summarize_blf, vector_monitor, edge_monitor_for
-from backend.canoe.canoe_agent_manager import CanoeAgentManager
 from backend.navigation.navigation_service import normalize_navigation as normalize_navigation_sample
 from backend.cockpit.cockpit_can_log_service import (
     CanLogDependencyError,
@@ -121,19 +118,6 @@ BODY_CANOE_ATTACK_TYPES = (
 )
 BODY_CANOE_DEFAULT_ATTACK_TYPE = "CAN消息重放"
 CANOE_ENABLED = os.getenv("CANOE_ENABLED", "1").strip().lower() not in {"0", "false", "no", "off"}
-CANOE_AGENT_AUTOSTART_ON_ATTACK = os.getenv(
-    "CANOE_AGENT_AUTOSTART_ON_ATTACK", "1"
-).strip().lower() in {"1", "true", "yes", "on"}
-CANOE_CONFIG_PATH = Path(os.getenv(
-    "CANOE_CONFIG_PATH", str(BASE_DIR / "canoe_gateway" / "canoe_attack.cfg")
-)).expanduser().resolve()
-CANOE_AGENT_CLOUD_URL = os.getenv(
-    "CANOE_AGENT_CLOUD_URL", "http://127.0.0.1:8001"
-).strip().rstrip("/")
-CANOE_AGENT_VEHICLE_ID = os.getenv("CANOE_AGENT_VEHICLE_ID", "VHC-001").strip()
-CANOE_AGENT_LOG_PATH = Path(os.getenv(
-    "CANOE_AGENT_LOG_PATH", str(BASE_DIR / "logs" / "canoe_attack_agent.log")
-)).expanduser().resolve()
 MAX_COMPARISON_IMAGE_BYTES = int(os.getenv("MAX_COMPARISON_IMAGE_BYTES", str(MAX_FRAME_BYTES)))
 HMI_COMPARISON_PATH = os.getenv("HMI_COMPARISON_PATH", "").strip()
 CAN_FLOW_MAX_REPLAY_FRAMES = max(
@@ -148,8 +132,6 @@ HMI_COMPARISON_RUNTIME = {
     "error": None,
     "loaded_at_ms": 0,
 }
-
-CANOE_AGENT_MANAGER = CanoeAgentManager()
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -484,9 +466,16 @@ class VehicleState:
             if requested_at_ms and snapshot_at_ms - requested_at_ms >= BODY_CANOE_ATTACK_TIMEOUT_MS:
                 canoe_attack["status"] = "timeout"
                 canoe_attack["completed_at_ms"] = snapshot_at_ms
-                canoe_attack["error"] = "{}秒内未收到K3/Jetson真实篡改报文".format(
+                timeout_prefix = "{}秒超时：".format(
                     max(1, BODY_CANOE_ATTACK_TIMEOUT_MS // 1000)
                 )
+                if (not self.body_canoe_agent_last_seen_ms or
+                        snapshot_at_ms - self.body_canoe_agent_last_seen_ms >= 15000):
+                    canoe_attack["error"] = timeout_prefix + "CANoe代理已离线；请检查Measurement和代理进程"
+                elif canoe_attack.get("baseline_hex") is None:
+                    canoe_attack["error"] = timeout_prefix + "未收到板端回传的0x211基线帧；请检查CAN1接线和Jetson上传"
+                else:
+                    canoe_attack["error"] = timeout_prefix + "只收到0x211基线帧，未收到可对比的第二帧"
         if canoe_attack:
             restore_due_at_ms = int(canoe_attack.get("restore_due_at_ms") or 0)
             canoe_attack["active"] = bool(
@@ -750,22 +739,6 @@ def get_hmi_compare_function():
     _HMI_COMPARE_SOURCE = source_path
     LOGGER.info("hmi_comparison_loaded source=%s", source_path)
     return _HMI_COMPARE_FUNCTION
-
-
-def canoe_agent_process_running():
-    return CANOE_AGENT_MANAGER.running()
-
-
-def ensure_canoe_agent_started():
-    return CANOE_AGENT_MANAGER.start(
-        base_dir=BASE_DIR, config_path=CANOE_CONFIG_PATH,
-        log_path=CANOE_AGENT_LOG_PATH, cloud_url=CANOE_AGENT_CLOUD_URL,
-        vehicle_id=CANOE_AGENT_VEHICLE_ID, token=INGEST_TOKEN, logger=LOGGER,
-    )
-
-
-def stop_managed_canoe_agent():
-    CANOE_AGENT_MANAGER.stop()
 
 
 def comparison_runtime_snapshot():
@@ -1237,13 +1210,6 @@ async def start_hmi_comparison_runtime():
     """Warm the comparison engine without blocking the other vehicle domains."""
 
     await asyncio.to_thread(initialize_hmi_comparison)
-
-
-@app.on_event("shutdown")
-async def stop_canoe_agent_runtime():
-    """Do not leave a hidden CANoe bridge process after the cloud exits."""
-
-    await asyncio.to_thread(stop_managed_canoe_agent)
 
 
 @app.middleware("http")

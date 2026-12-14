@@ -2312,17 +2312,16 @@
               body: JSON.stringify({ attack: "door_fl_tamper", attack_type: attackType }),
             },
           );
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          if (!response.ok) {
+            const failure = await response.json().catch(() => ({}));
+            throw new Error(failure.detail || `HTTP ${response.status}`);
+          }
           const data = await response.json();
           accepted = true;
           renderBodyProtocol(data.body || {});
-          if (data.agent_launch?.started) {
-            toast(`正在自动启动 CANoe 和代理，随后执行${attackType}`);
-          } else {
-            toast(`${attackType}命令已创建，CANoe 代理正在领取`);
-          }
-        } catch (_) {
-          toast("CANoe 攻击命令创建失败或已有命令正在执行");
+          toast(`${attackType}命令已提交，已连接的 CANoe 代理正在领取`);
+        } catch (error) {
+          toast(`CANoe 命令未提交：${error.message || "连接云端失败"}`);
         } finally {
           if (!accepted) button.disabled = false;
           button.classList.remove("loading");

@@ -4,7 +4,7 @@
 
 - 云端：在项目根目录运行 `python run_cloud.py`。根目录 `server.py` 是旧导入路径的兼容入口，实际应用位于 `backend/app.py`。
 - Jetson：只复制整个 `jetson_edge/` 目录，在该目录运行 `python3 start_edge.py`。子进程由它以 `python3 -m <功能包>.<模块>` 启动。
-- CANoe：与云端同机且已安装 CANoe 时，只运行 `run_cloud.py`，攻击请求会按需启动本机代理；分机部署时，在 CANoe 电脑运行 `canoe_gateway/canoe_attack_agent.py`，云端关闭本机自动启动。
+- CANoe：同机和分机部署均需先手动打开 CANoe 工程、启动 Measurement，再在 CANoe 电脑运行 `canoe_gateway/canoe_attack_agent.py` 或 `start_canoe_agent.cmd`；网页只向在线代理提交命令。
 
 | 部署位置 | 启动命令 |
 | --- | --- |
@@ -12,7 +12,7 @@
 | Jetson 边缘端 | `jetson_edge/` 内：`python3 start_edge.py` |
 | WiFi TCP 发送端 | 项目根目录：`python -m wifi_sender.bms_wifi_sender`；单独部署 `wifi_sender/` 时：`python3 bms_wifi_sender.py` |
 | 蓝牙 BLE 发送端 | 项目根目录：`python bluetooth_sender/ble_s32_sender.py` |
-| 分机部署的 CANoe 电脑 | 运行 `canoe_gateway/canoe_attack_agent.py` |
+| CANoe 电脑（同机或分机） | 打开工程并启动 Measurement，再运行 `python canoe_gateway/canoe_attack_agent.py`；或在该目录运行 `start_canoe_agent.cmd` |
 
 ## 云端
 
@@ -54,4 +54,4 @@ WiFi 报文产生器 `wifi_sender/bms_wifi_sender.py`（TCP）或 `wifi_sender/b
 
 ## CANoe 开关
 
-`run_cloud.py` 中的 `CANOE_ENABLED` 控制攻击 API 是否接受请求；`CANOE_AGENT_AUTOSTART_ON_ATTACK` 默认开启，使同机安装 CANoe 的云端电脑在攻击请求时自动运行本机代理，无需再手动运行其他脚本。云端和 CANoe 分机部署时，将该开关设为 `False`，在 CANoe 电脑运行 `canoe_gateway/canoe_attack_agent.py`。
+`run_cloud.py` 中的 `CANOE_ENABLED` 控制攻击 API 是否接受请求。启用后仍需手动运行 CANoe 代理；代理可读取脚本顶部的云端地址、车辆 ID、令牌和配置路径，也可用同名环境变量覆盖。`start_canoe_agent.cmd` 可一键运行代理，并可将云端地址作为第一个参数传入。

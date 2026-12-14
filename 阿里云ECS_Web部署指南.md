@@ -52,7 +52,7 @@ chmod 600 .secrets/cloud.env
 
 当前版本在 `ecs` 模式下，会给浏览器和 Jetson 生成 `https://公网IP`、`wss://公网IP`（443）。Jetson 的全部 HTTP/WSS 上传均经过 Nginx，内部仍按 8001/8002 分流。
 
-如果 CANoe 在另一台电脑运行，ECS **不应尝试启动本机 CANoe 代理**。在 ECS 的服务环境中设置 `CANOE_AGENT_AUTOSTART_ON_ATTACK=0`，保留 `CANOE_ENABLED=1` 才能继续使用远端 CANoe API；CANoe 电脑单独运行 `canoe_gateway/canoe_attack_agent.py`。若暂时不用 CANoe，也可设 `CANOE_ENABLED=0`。
+CANoe 工程、Measurement 和代理均需在安装 CANoe 的电脑上手动启动；ECS 网页按钮只向已在线的代理提交命令。启用该功能时设置 `CANOE_ENABLED=1`，暂时不用可设 `CANOE_ENABLED=0`。代理可运行 `canoe_gateway/canoe_attack_agent.py`，也可使用同目录的 `start_canoe_agent.cmd`。
 
 分机部署的 CANoe 电脑需检查 `canoe_attack_agent.py` 顶部的 `CLOUD_HTTP_URL`、`VEHICLE_ID` 和 `CANOE_CONFIG_PATH`；若云端更换令牌，也要将顶部的 `VEHICLE_INGEST_TOKEN` 改成相同值。代理通过公网 443 访问 ECS，因此该电脑也必须信任上述 IP 证书。
 
@@ -160,7 +160,7 @@ sudo ss -lntp | grep -E ':80 |:443 '
 
 ```bash
 cd /home/ubuntu/ICV_Cybersecurity_System
-CANOE_AGENT_AUTOSTART_ON_ATTACK=0 .venv/bin/python run_cloud.py
+CANOE_ENABLED=1 .venv/bin/python run_cloud.py
 ```
 
 另开终端或在本机浏览器检查（将示例 IP 换成实际公网 IP）：
@@ -188,7 +188,7 @@ Type=simple
 User=ubuntu
 WorkingDirectory=/home/ubuntu/ICV_Cybersecurity_System
 Environment=PYTHONUNBUFFERED=1
-Environment=CANOE_AGENT_AUTOSTART_ON_ATTACK=0
+Environment=CANOE_ENABLED=1
 EnvironmentFile=-/home/ubuntu/ICV_Cybersecurity_System/.secrets/cloud.env
 ExecStart=/home/ubuntu/ICV_Cybersecurity_System/.venv/bin/python /home/ubuntu/ICV_Cybersecurity_System/run_cloud.py
 Restart=on-failure
@@ -240,7 +240,7 @@ sudo /snap/bin/certbot renew --dry-run --run-deploy-hooks
 
 当前 ECS 已使用 `/root/icv_backend`、公网 IP `8.137.118.230` 和 `/root/icv_backend/.tls/`。以下按这个实际环境说明切换顺序；若实例 IP 或目录变化，使用新值。
 
-1. 按第 2 节将当前版本的 `run_cloud.py`、`server.py`、`backend/`、`static/` 和 `deploy/nginx-vshield.conf.example` 同步到 ECS；将整个新版 `jetson_edge/` 同步到 Jetson，远端 CANoe 同步新版 `canoe_attack_agent.py`。保持 Jetson 的 `start_edge.py` 入口，远端 CANoe 仍运行 `canoe_attack_agent.py`。同步时保留实例上的 `.tls/`、可选的 `.secrets/` 和运行数据。
+1. 按第 2 节将当前版本的 `run_cloud.py`、`server.py`、`backend/`、`static/` 和 `deploy/nginx-vshield.conf.example` 同步到 ECS；将整个新版 `jetson_edge/` 同步到 Jetson，远端 CANoe 同步新版 `canoe_gateway/`。保持 Jetson 的 `start_edge.py` 入口；CANoe 电脑先手动打开工程和 Measurement，再运行 `canoe_attack_agent.py` 或 `start_canoe_agent.cmd`。同步时保留实例上的 `.tls/`、可选的 `.secrets/` 和运行数据。
 2. 在 ECS 的 `run_cloud.py` 中确认 `CLOUD_NETWORK_MODE = "ecs"`、`CLOUD_ECS_PUBLIC_IP = "8.137.118.230"`。若三端沿用源码默认令牌，无需配置 `VEHICLE_INGEST_TOKEN`。若更换令牌，则按第 3 节将同一个新值配置到 ECS、Jetson 和 CANoe。
 3. 更新 `/etc/nginx/conf.d/vshield.conf`：保持当前 `server_name 8.137.118.230` 和 `/root/icv_backend/.tls/` 证书路径，将视频 `location` 正则改为 `^/ws/(ingest-fmp4|ingest|live-fmp4|live|public/live-fmp4)/`；该区块代理到 `https://127.0.0.1:8002`，其他请求代理到 `https://127.0.0.1:8001`。可参考新版模板，并运行 `nginx -t && systemctl reload nginx`。确认视频区块带有 WebSocket 的 `Upgrade`、`Connection` 请求头。
 4. 停止旧云端进程，启动新版 `run_cloud.py`；确认 `ss -lntp | grep -E ':443 |:8001 |:8002 '` 中 Nginx 监听公网 443，Python **仅监听 `127.0.0.1:8001/8002`**。检查 `curl -fsS https://8.137.118.230/healthz` 和网页；确认没有 502。
@@ -258,14 +258,9 @@ sudo /snap/bin/certbot renew --dry-run --run-deploy-hooks
 | SSH 内能访问，公网无法访问 | 安全组入方向、UFW、实例公网 IP、服务监听端口 |
 | 网页能打开但视频不显示 | Nginx 的 `/ws/ingest-fmp4/` 与播放路径是否都转发至本机 8002；Jetson 是否使用 `wss://公网IP`；视频上传日志 |
 | Jetson 上传失败 | 三端 `VEHICLE_INGEST_TOKEN` 是否一致、证书信任、ECS 公网 443、Jetson 日志 |
-| ECS 上点击 CANoe 攻击时报本机代理错误 | 确认分机部署时 `CANOE_AGENT_AUTOSTART_ON_ATTACK=0`，并在 CANoe 电脑运行代理 |
+| 点击 CANoe 攻击时提示代理未连接 | 确认 `CANOE_ENABLED=1`，在 CANoe 电脑手动启动 Measurement 和代理，并检查代理连接的云端地址 |
 
 ## 开机后检查nginx
-```bash
-systemctl status nginx --no-pager
-ss -lntp | grep ':443'
-```
-
 ```bash
 apt install -y nginx
 cp deploy/nginx-vshield.conf.example /etc/nginx/conf.d/vshield.conf

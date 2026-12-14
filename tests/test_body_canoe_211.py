@@ -3,12 +3,13 @@ from fastapi.testclient import TestClient
 import server
 
 
-def test_one_shot_211_compares_two_can0_readbacks_without_changing_inspector(monkeypatch):
-    monkeypatch.setattr(server, "CANOE_AGENT_AUTOSTART_ON_ATTACK", False)
+def test_one_shot_211_compares_two_can1_readbacks_without_changing_inspector(monkeypatch):
     monkeypatch.setattr(server, "DASHBOARD_ACCESS_TOKEN", "")
     client = TestClient(server.app, base_url="http://testserver:8001")
     vehicle_id = "VHC-CANOE-211-TEST"
-    before = server.registry.get(vehicle_id).body_snapshot()
+    state = server.registry.get(vehicle_id)
+    state.body_canoe_agent_last_seen_ms = server.now_ms()
+    before = state.body_snapshot()
     attack_url = "/api/vehicles/{}/body/canoe-attack".format(vehicle_id)
     response = client.post(attack_url, json={
         "attack": "door_fl_tamper", "attack_type": "CAN消息重放"})
@@ -35,10 +36,10 @@ def test_one_shot_211_compares_two_can0_readbacks_without_changing_inspector(mon
 
 
 def test_211_status_bit_reports_its_actual_function(monkeypatch):
-    monkeypatch.setattr(server, "CANOE_AGENT_AUTOSTART_ON_ATTACK", False)
     monkeypatch.setattr(server, "DASHBOARD_ACCESS_TOKEN", "")
     client = TestClient(server.app, base_url="http://testserver:8001")
     vehicle_id = "VHC-CANOE-211-STATUS"
+    server.registry.get(vehicle_id).body_canoe_agent_last_seen_ms = server.now_ms()
     attack_url = "/api/vehicles/{}/body/canoe-attack".format(vehicle_id)
     command = client.post(attack_url, json={"attack_type": "CAN消息重放"}).json()["command"]
     frames = [

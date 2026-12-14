@@ -127,10 +127,40 @@ def test_trigger_preserves_selected_attack_type(monkeypatch):
             return {"attack": "door_fl_tamper", "attack_type": "UDS"}
 
     monkeypatch.setattr(server, "registry", server.Registry())
-    monkeypatch.setattr(server, "CANOE_AGENT_AUTOSTART_ON_ATTACK", False)
+    state = server.registry.get("VHC-TYPE")
+    state.body_canoe_agent_last_seen_ms = server.now_ms()
     result = run_async(server.trigger_body_canoe_attack("VHC-TYPE", JsonRequest()))
     assert result["command"]["attack_type"] == "UDS"
     assert result["body"]["canoe_attack"]["attack_type"] == "UDS"
+
+
+def test_trigger_requires_manually_connected_canoe_agent(monkeypatch):
+    class JsonRequest:
+        async def json(self):
+            return {"attack": "door_fl_tamper"}
+
+    monkeypatch.setattr(server, "registry", server.Registry())
+    with pytest.raises(server.HTTPException) as error:
+        run_async(server.trigger_body_canoe_attack("VHC-OFFLINE", JsonRequest()))
+    assert error.value.status_code == 503
+    assert "代理未连接" in error.value.detail
+    assert server.registry.get("VHC-OFFLINE").body_canoe_attack_command is None
+
+
+@pytest.mark.parametrize("last_seen,baseline,expected", [
+    (0, None, "CANoe代理已离线"),
+    (30_950, None, "未收到板端回传的0x211基线帧"),
+    (30_950, "2A 30 54 61 88 00 01 6D", "只收到0x211基线帧"),
+])
+def test_canoe_timeout_identifies_missing_stage(monkeypatch, last_seen, baseline, expected):
+    monkeypatch.setattr(server, "now_ms", lambda: 31_000)
+    state = make_state(timestamp=900)
+    state.body_canoe_attack_command["requested_at_ms"] = 800
+    state.body_canoe_attack_command["baseline_hex"] = baseline
+    state.body_canoe_agent_last_seen_ms = last_seen
+    command = state.body_snapshot()["canoe_attack"]
+    assert command["status"] == "timeout"
+    assert expected in command["error"]
 
 
 def test_trigger_rejects_unlisted_attack_type(monkeypatch):
