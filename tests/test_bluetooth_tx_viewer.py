@@ -1,4 +1,4 @@
-from bluetooth_tx_viewer import new_confirmed_tx
+from backend.bluetooth.bluetooth_tx_viewer import new_confirmed_tx
 
 
 def test_viewer_shows_only_new_confirmed_tx_in_order():

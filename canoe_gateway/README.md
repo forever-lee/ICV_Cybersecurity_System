@@ -34,9 +34,10 @@
 
 ## 一次性配置 CANoe
 
-1. 直接打开本目录的 `canoe_attack.cfg`。该配置只引用同目录内的
-   `BodyAttack.dbc`、`BodyAttack.can` 和 `BodyAttack.cbf`，移动整个项目目录后
-   不需要修改文件路径。
+1. 直接打开本目录的 `canoe_attack.cfg`。数据库和 CAPL 源文件使用同目录的
+   `BodyAttack.dbc`、`BodyAttack.can`；配置中仍有旧电脑保存的
+   `BodyAttack.cbf` 绝对路径。换电脑后确认 CAPL 引用指向新目录，重新编译
+   `BodyAttack.can` 并保存配置，不要直接依赖复制来的旧 `.cbf`。
 2. 在新电脑上首次运行时，将 **CAN1** 映射到连接 K3 CAN0 的 Vector VN5640
    实际通道，并把波特率设置为 **500 kbit/s**。只启用 CAN1；CAN2、LIN、
    FlexRay、Ethernet 和 Ath 通道均不启用。
@@ -57,7 +58,10 @@ CAPL 平时保持静默。收到攻击序号后只发送一帧基线和一帧随
 手动运行代理。
 
 默认情况下，`run_cloud.py` 自动使用本目录的 `canoe_attack.cfg`，不再依赖固定
-盘符或旧电脑路径。如需使用其他配置，才设置环境变量 `CANOE_CONFIG_PATH`。
+盘符或旧电脑路径。云端与 CANoe 同机运行且需使用其他配置时，才给云端进程设置
+环境变量 `CANOE_CONFIG_PATH`。同机由云端自动启动代理时，云端会把配置路径、
+本机云端地址、车辆 ID 和上传令牌传给代理，这些值优先于代理脚本顶部的默认值。
+分机手动运行代理时，通常直接修改脚本顶部的变量。
 
 ## 换电脑后的首次检查
 
@@ -79,12 +83,14 @@ CAPL 平时保持静默。收到攻击序号后只发送一帧基线和一帧随
 
 在安装 CANoe 的 Windows 电脑中执行：
 
+先编辑 `canoe_attack_agent.py` 顶部的 `CLOUD_HTTP_URL`、`VEHICLE_ID`、
+`VEHICLE_INGEST_TOKEN` 和 `CANOE_CONFIG_PATH`。默认云端地址使用 ECS 的 HTTPS 443，
+配置文件默认读取脚本同目录的 `canoe_attack.cfg`。若云端更换上传令牌，
+这里也要改成相同的值。直接运行时无需在 PowerShell 中设置这些环境变量；
+若已经设置了同名环境变量，则环境变量优先。
+
 ```powershell
 python -m pip install -r canoe_gateway\requirements.txt
-$env:CLOUD_HTTP_URL="https://你的云端地址"
-$env:VEHICLE_ID="VHC-001"
-$env:VEHICLE_INGEST_TOKEN="与云端一致的Token"
-$env:CANOE_CONFIG_PATH="C:\完整路径\canoe_attack.cfg"
 python canoe_gateway\canoe_attack_agent.py
 ```
 

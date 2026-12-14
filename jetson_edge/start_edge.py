@@ -21,17 +21,30 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 try:
-    from .network_interface import interface_for_address
+    from .common.network_interface import interface_for_address
 except ImportError:  # Direct execution from jetson_edge/.
-    from network_interface import interface_for_address
+    from common.network_interface import interface_for_address
+
+try:
+    from .body.body_component import build_body_components
+    from .navigation.navigation_component import build_navigation_components
+    from .wifi.wifi_component import build_wifi_components
+    from .bluetooth.bluetooth_component import build_bluetooth_components
+    from .video.video_component import build_video_components
+except ImportError:  # Direct execution from jetson_edge/.
+    from body.body_component import build_body_components
+    from navigation.navigation_component import build_navigation_components
+    from wifi.wifi_component import build_wifi_components
+    from bluetooth.bluetooth_component import build_bluetooth_components
+    from video.video_component import build_video_components
 
 
 BASE_DIR = Path(__file__).resolve().parent
 LOG_DIR = BASE_DIR / "logs"
 NAVIGATION_FILE = BASE_DIR / "navigation_live.json"
-NAVIGATION_UPLOADER_PATH = BASE_DIR / "navigation_uploader.py"
-BODY_AGENT_PATH = BASE_DIR / "body_edge_agent.py"
-BLUETOOTH_AGENT_PATH = BASE_DIR / "bluetooth_edge_agent.py"
+NAVIGATION_UPLOADER_PATH = BASE_DIR / "navigation" / "navigation_uploader.py"
+BODY_AGENT_PATH = BASE_DIR / "body" / "body_edge_agent.py"
+BLUETOOTH_AGENT_PATH = BASE_DIR / "bluetooth" / "bluetooth_edge_agent.py"
 RESTART_DELAY_SECONDS = 3
 MAX_LOG_BYTES = 20 * 1024 * 1024
 CLOUD_NETWORK_MODE = "ecs"  # "public"（cpolar）、"lan" 或 "ecs"
@@ -150,7 +163,7 @@ def default_cloud_urls():
     except ipaddress.AddressValueError as exc:
         raise SystemExit("{} 必须是有效的 IPv4 地址".format(setting)) from exc
     if mode == "ecs":
-        return "https://{}:{}".format(address, DATA_PORT), "wss://{}:{}".format(address, VIDEO_PORT)
+        return "https://{}".format(address), "wss://{}".format(address)
     return "http://{}:{}".format(address, DATA_PORT), "ws://{}:{}".format(address, VIDEO_PORT)
 
 
@@ -438,202 +451,19 @@ def build_components(
         or "VHC-001"
     )
     common_cloud_environment = {
+        "CLOUD_NETWORK_MODE": CLOUD_NETWORK_MODE.strip().lower(),
         "CLOUD_HTTP_URL": cloud_http_url,
         "CLOUD_WS_URL": cloud_ws_url,
         "VEHICLE_INGEST_TOKEN": ingest_token,
         "EDGE_SESSION_ID": edge_session_id,
         "EDGE_SESSION_STARTED_AT_MS": str(edge_session_started_at_ms),
     }
-    common_vehicle_environment = dict(common_cloud_environment)
-    common_vehicle_environment.update({
-        "VIDEO_MODE": os.getenv("VIDEO_MODE", "copy"),
-        "RTSP_CODEC": os.getenv("RTSP_CODEC", "h265"),
-        "VEHICLE_NAVIGATION_FILE": str(NAVIGATION_FILE),
-    })
-    for name in (
-        "VIDEO_BUFFER_SECONDS",
-        "VIDEO_SEND_TIMEOUT",
-        "VIDEO_WS_OPEN_TIMEOUT_SECONDS",
-        "VIDEO_WS_PING_INTERVAL_SECONDS",
-        "VIDEO_WS_PING_TIMEOUT_SECONDS",
-        "VIDEO_FRAGMENT_STALL_TIMEOUT_SECONDS",
-        "VIDEO_FRAGMENT_STARTUP_TIMEOUT_SECONDS",
-    ):
-        if os.getenv(name):
-            common_vehicle_environment[name] = os.environ[name]
-
     components = []
-    if enabled("BODY_ENABLED"):
-        if not BODY_AGENT_PATH.is_file():
-            raise SystemExit("缺少车身域程序：{}".format(BODY_AGENT_PATH))
-        body_environment = dict(common_cloud_environment)
-        body_environment["VEHICLE_ID"] = os.getenv(
-            "BODY_VEHICLE_ID", edge_vehicle_id
-        )
-        components.append(Component(
-            name="body",
-            command=[
-                sys.executable, "-u", str(BODY_AGENT_PATH),
-                "--mode", os.getenv("BODY_INPUT_MODE", "udp"),
-                "--host", os.getenv("BODY_UDP_HOST", "0.0.0.0"),
-                "--port", os.getenv("BODY_UDP_PORT", "7100"),
-                "--board-host", os.getenv("BODY_BOARD_HOST", "192.168.4.31"),
-                "--control-port", os.getenv("BODY_CONTROL_PORT", "7101"),
-                "--control-timeout", os.getenv("BODY_CONTROL_TIMEOUT", "10"),
-                "--control-retry-interval", os.getenv("BODY_CONTROL_RETRY_INTERVAL", "2"),
-                "--control-max-attempts", os.getenv("BODY_CONTROL_MAX_ATTEMPTS", "3"),
-                "--network-interface", interface_for_address(
-                    os.getenv("BODY_JETSON_ADDRESS", "192.168.4.100"),
-                    os.getenv("BODY_NETWORK_INTERFACE", ""),
-                ),
-                "--jetson-address", os.getenv("BODY_JETSON_ADDRESS", "192.168.4.100"),
-                "--diagnostic-interval", os.getenv("BODY_DIAGNOSTIC_INTERVAL_SECONDS", "5"),
-                "--serial-port", os.getenv("BODY_SERIAL_PORT", "/dev/ttyUSB0"),
-                "--baudrate", os.getenv("BODY_SERIAL_BAUDRATE", "115200"),
-                "--cloud", cloud_http_url,
-                "--vehicle-id", body_environment["VEHICLE_ID"],
-            ],
-            environment=body_environment,
-        ))
-
-    gps_enabled = enabled("GPS_ENABLED")
-    if gps_enabled:
-        components.append(Component(
-            name="gps",
-            command=[
-                sys.executable, "-u", str(BASE_DIR / "navigation_gps.py"),
-                "--mode", "serial",
-                "--nmea-device", os.getenv("GPS_DEVICE", "/dev/ttyTHS1"),
-                "--nmea-baud", os.getenv("GPS_BAUD", "38400"),
-                "--output", str(NAVIGATION_FILE),
-            ],
-            environment=dict(common_cloud_environment),
-        ))
-
-    ip_navigation_fallback_enabled = enabled("NAVIGATION_IP_FALLBACK_ENABLED")
-    navigation_uploader_default = (
-        "1" if gps_enabled or ip_navigation_fallback_enabled else "0"
-    )
-    if enabled("NAVIGATION_UPLOADER_ENABLED", navigation_uploader_default):
-        if not NAVIGATION_UPLOADER_PATH.is_file():
-            raise SystemExit("缺少导航上传程序：{}".format(NAVIGATION_UPLOADER_PATH))
-        navigation_environment = dict(common_cloud_environment)
-        navigation_environment.update({
-            "VEHICLE_ID": edge_vehicle_id,
-            "VEHICLE_NAVIGATION_FILE": str(NAVIGATION_FILE),
-            "NAVIGATION_UPLOAD_INTERVAL_SECONDS": os.getenv(
-                "NAVIGATION_UPLOAD_INTERVAL_SECONDS", "1"
-            ),
-            "NAVIGATION_HTTP_TIMEOUT_SECONDS": os.getenv(
-                "NAVIGATION_HTTP_TIMEOUT_SECONDS", "5"
-            ),
-        })
-        for name in (
-            "NAVIGATION_IP_FALLBACK_ENABLED",
-            "NAVIGATION_IP_GEO_URL",
-            "NAVIGATION_IP_FALLBACK_AFTER_SECONDS",
-            "NAVIGATION_IP_GEO_REFRESH_SECONDS",
-            "NAVIGATION_IP_FALLBACK_UPLOAD_SECONDS",
-            "NAVIGATION_IP_GEO_ACCURACY_M",
-            "IPINFO_TOKEN",
-        ):
-            if os.getenv(name):
-                navigation_environment[name] = os.environ[name]
-        components.append(Component(
-            name="navigation_uploader",
-            command=[sys.executable, "-u", str(NAVIGATION_UPLOADER_PATH)],
-            environment=navigation_environment,
-        ))
-
-    if enabled("WIFI_ENABLED"):
-        wifi_environment = dict(common_cloud_environment)
-        wifi_environment.update({
-            "WIFI_UDP_HOST": os.getenv(
-                "WIFI_UDP_HOST", os.getenv("WIFI_JETSON_ADDRESS", "192.168.4.100")
-            ),
-            "WIFI_UDP_PORT": os.getenv("WIFI_UDP_PORT", "6001"),
-            "WIFI_DEVICE_HOST": os.getenv("WIFI_DEVICE_HOST", "192.168.4.201"),
-            "WIFI_NETWORK_INTERFACE": interface_for_address(
-                os.getenv("WIFI_JETSON_ADDRESS", "192.168.4.100"),
-                os.getenv("WIFI_NETWORK_INTERFACE", ""),
-            ),
-            "WIFI_JETSON_ADDRESS": os.getenv("WIFI_JETSON_ADDRESS", "192.168.4.100"),
-            "WIFI_DIAGNOSTIC_INTERVAL_SECONDS": os.getenv(
-                "WIFI_DIAGNOSTIC_INTERVAL_SECONDS", "5"
-            ),
-            "VEHICLE_ID": os.getenv(
-                "WIFI_VEHICLE_ID", edge_vehicle_id
-            ),
-        })
-        components.append(Component(
-            name="wifi",
-            command=[sys.executable, "-u", str(BASE_DIR / "WiFi_Module.py")],
-            environment=wifi_environment,
-        ))
-
-    if enabled("BLUETOOTH_ENABLED"):
-        if not BLUETOOTH_AGENT_PATH.is_file():
-            raise SystemExit("缺少蓝牙域程序：{}".format(BLUETOOTH_AGENT_PATH))
-        bluetooth_environment = dict(common_cloud_environment)
-        bluetooth_environment.update({
-            "VEHICLE_ID": os.getenv(
-                "BLUETOOTH_VEHICLE_ID", edge_vehicle_id
-            ),
-            "BLUETOOTH_UDP_HOST": os.getenv("BLUETOOTH_UDP_HOST", "0.0.0.0"),
-            "BLUETOOTH_UDP_PORT": os.getenv("BLUETOOTH_UDP_PORT", "5000"),
-            "BLUETOOTH_DEVICE_HOST": os.getenv("BLUETOOTH_DEVICE_HOST", "192.168.4.20"),
-            "BLUETOOTH_NETWORK_INTERFACE": interface_for_address(
-                os.getenv("BLUETOOTH_JETSON_ADDRESS", "192.168.4.100"),
-                os.getenv("BLUETOOTH_NETWORK_INTERFACE", ""),
-            ),
-            "BLUETOOTH_JETSON_ADDRESS": os.getenv("BLUETOOTH_JETSON_ADDRESS", "192.168.4.100"),
-            "BLUETOOTH_DIAGNOSTIC_INTERVAL_SECONDS": os.getenv(
-                "BLUETOOTH_DIAGNOSTIC_INTERVAL_SECONDS", "5"
-            ),
-            "BLUETOOTH_CONTROL_PORT": os.getenv("BLUETOOTH_CONTROL_PORT", "5001"),
-            "BLUETOOTH_CONTROL_POLL_SECONDS": os.getenv("BLUETOOTH_CONTROL_POLL_SECONDS", "0.5"),
-            "BLUETOOTH_CONTROL_TIMEOUT_SECONDS": os.getenv("BLUETOOTH_CONTROL_TIMEOUT_SECONDS", "10"),
-            "BLUETOOTH_TIME_SYNC_INTERVAL_SECONDS": os.getenv("BLUETOOTH_TIME_SYNC_INTERVAL_SECONDS", "5"),
-            "BLUETOOTH_TIME_SYNC_MAX_AGE_SECONDS": os.getenv("BLUETOOTH_TIME_SYNC_MAX_AGE_SECONDS", "30"),
-            "BLUETOOTH_TIME_SYNC_MAX_RTT_MS": os.getenv("BLUETOOTH_TIME_SYNC_MAX_RTT_MS", "500"),
-            "BLUETOOTH_TIME_SYNC_REQUEST_TIMEOUT_SECONDS": os.getenv("BLUETOOTH_TIME_SYNC_REQUEST_TIMEOUT_SECONDS", "2"),
-            "BLUETOOTH_TIME_SYNC_MAX_OFFSET_JUMP_MS": os.getenv("BLUETOOTH_TIME_SYNC_MAX_OFFSET_JUMP_MS", "100"),
-        })
-        for name in (
-            "BLUETOOTH_QUEUE_SIZE",
-            "BLUETOOTH_HTTP_TIMEOUT_SECONDS",
-            "BLUETOOTH_SOURCE_PREFIX",
-        ):
-            if os.getenv(name):
-                bluetooth_environment[name] = os.environ[name]
-        components.append(Component(
-            name="bluetooth",
-            command=[sys.executable, "-u", str(BLUETOOTH_AGENT_PATH)],
-            environment=bluetooth_environment,
-        ))
-
-    cameras = configured_cameras()
-    for index, (name, camera_id, rtsp_url) in enumerate(cameras, start=1):
-        if not enabled("CAMERA_{}_ENABLED".format(index)):
-            continue
-        if (
-            reachable_camera_indexes is not None
-            and index not in reachable_camera_indexes
-        ):
-            print(
-                "[CAMERA SKIP] {} RTSP endpoint is unreachable: {}".format(
-                    camera_id, rtsp_url
-                )
-            )
-            continue
-        print("[CAMERA SELECT] {} -> {}".format(camera_id, rtsp_url))
-        environment = dict(common_vehicle_environment)
-        environment.update({"VEHICLE_ID": edge_vehicle_id, "CAMERA_ID": camera_id, "RTSP_URL": rtsp_url})
-        components.append(Component(
-            name=name,
-            command=[sys.executable, "-u", str(BASE_DIR / "run_vehicle_jetson.py")],
-            environment=environment,
-        ))
+    components.extend(build_body_components(Component, enabled, common_cloud_environment, edge_vehicle_id, interface_for_address, BODY_AGENT_PATH, cloud_http_url))
+    components.extend(build_navigation_components(Component, enabled, common_cloud_environment, edge_vehicle_id, NAVIGATION_FILE, NAVIGATION_UPLOADER_PATH))
+    components.extend(build_wifi_components(Component, enabled, common_cloud_environment, edge_vehicle_id, interface_for_address))
+    components.extend(build_bluetooth_components(Component, enabled, common_cloud_environment, edge_vehicle_id, interface_for_address, BLUETOOTH_AGENT_PATH))
+    components.extend(build_video_components(Component, enabled, common_cloud_environment, edge_vehicle_id, NAVIGATION_FILE, configured_cameras, reachable_camera_indexes))
     return components
 
 

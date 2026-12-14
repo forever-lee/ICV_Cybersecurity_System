@@ -5,6 +5,11 @@ import pytest
 from jetson_edge import start_edge
 
 
+@pytest.fixture(autouse=True)
+def configured_ecs_token(monkeypatch):
+    monkeypatch.setenv("VEHICLE_INGEST_TOKEN", "test-deployment-secret")
+
+
 class FakeConnection:
     def close(self):
         pass
@@ -47,12 +52,21 @@ def test_lan_mode_uses_laptop_ip_and_separate_ports(monkeypatch):
     assert all(c.environment["CLOUD_WS_URL"] == ws_url for c in components)
 
 
-def test_ecs_mode_uses_instance_public_ip_and_separate_ports(monkeypatch):
+def test_ecs_mode_uses_instance_public_ip_on_443(monkeypatch):
     monkeypatch.setattr(start_edge, "CLOUD_NETWORK_MODE", "ecs")
     monkeypatch.setattr(start_edge, "CLOUD_ECS_PUBLIC_IP", "203.0.113.10")
+    monkeypatch.setenv("VEHICLE_INGEST_TOKEN", "a-new-secret-token")
     http_url, ws_url, _token = start_edge.required_environment()
-    assert http_url == "https://203.0.113.10:8001"
-    assert ws_url == "wss://203.0.113.10:8002"
+    assert http_url == "https://203.0.113.10"
+    assert ws_url == "wss://203.0.113.10"
+
+
+def test_ecs_mode_uses_committed_default_token_when_unset(monkeypatch):
+    monkeypatch.setattr(start_edge, "CLOUD_NETWORK_MODE", "ecs")
+    monkeypatch.setattr(start_edge, "CLOUD_ECS_PUBLIC_IP", "203.0.113.10")
+    monkeypatch.delenv("VEHICLE_INGEST_TOKEN", raising=False)
+    _http_url, _ws_url, token = start_edge.required_environment()
+    assert token == start_edge.DEFAULT_VEHICLE_INGEST_TOKEN
 
 
 def test_lan_mode_requires_explicit_laptop_ip(monkeypatch):
@@ -168,7 +182,7 @@ def test_token_is_only_in_child_environment(monkeypatch):
     assert token not in component.command
     assert "--token" not in component.command
     assert component.environment["VEHICLE_INGEST_TOKEN"] == token
-    assert component.command[2].endswith("body_edge_agent.py")
+    assert component.command[2:] and component.command[2:4] == ["-m", "body.body_edge_agent"]
 
 
 def test_body_address_check_auto_detects_eno1(monkeypatch, capsys):

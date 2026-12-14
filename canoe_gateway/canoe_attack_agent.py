@@ -19,13 +19,10 @@ POLL_SECONDS = 0.5
 START_TIMEOUT_SECONDS = 20.0
 INJECTION_START_TIMEOUT_SECONDS = 3.0
 INJECTION_FINISH_TIMEOUT_SECONDS = 8.0
-
-
-def required_env(name, default=""):
-    value = os.environ.get(name, default).strip()
-    if not value:
-        raise RuntimeError("请设置环境变量 {}".format(name))
-    return value
+CLOUD_HTTP_URL = "https://8.137.118.230"
+VEHICLE_ID = "VHC-001"
+VEHICLE_INGEST_TOKEN = "vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0"
+CANOE_CONFIG_PATH = Path(__file__).resolve().parent / "canoe_attack.cfg"
 
 
 def post_json(url, token, payload, timeout=5.0):
@@ -111,10 +108,12 @@ def acknowledge(ack_url, token, sequence, status, message=""):
 def main():
     if os.name != "nt":
         raise RuntimeError("CANoe 代理必须运行在安装 CANoe 的 Windows 电脑上")
-    cloud_url = required_env("CLOUD_HTTP_URL").rstrip("/")
-    vehicle_id = required_env("VEHICLE_ID", "VHC-001")
-    token = required_env("VEHICLE_INGEST_TOKEN")
-    config_path = Path(required_env("CANOE_CONFIG_PATH")).expanduser().resolve()
+    cloud_url = os.getenv("CLOUD_HTTP_URL", CLOUD_HTTP_URL).strip().rstrip("/")
+    vehicle_id = os.getenv("VEHICLE_ID", VEHICLE_ID).strip()
+    token = os.getenv("VEHICLE_INGEST_TOKEN", VEHICLE_INGEST_TOKEN).strip()
+    config_path = Path(os.getenv("CANOE_CONFIG_PATH", str(CANOE_CONFIG_PATH))).expanduser().resolve()
+    if not cloud_url or not vehicle_id or not token:
+        raise RuntimeError("请检查脚本顶部的云端地址、车辆 ID 和上传令牌")
     if not config_path.is_file():
         raise RuntimeError("找不到 CANoe 配置：{}".format(config_path))
 

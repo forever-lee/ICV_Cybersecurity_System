@@ -10,11 +10,11 @@ from pathlib import Path
 import pytest
 
 import server
-from jetson_edge import bluetooth_edge_agent
-from jetson_edge.bluetooth_edge_agent import (
+from jetson_edge.bluetooth import bluetooth_edge_agent
+from jetson_edge.bluetooth.bluetooth_edge_agent import (
     CloudClockMonitor, decode_datagram, decode_sync_datagram,
 )
-from jetson_edge.bluetooth_time_sync import (
+from jetson_edge.bluetooth.bluetooth_time_sync import (
     ClockSynchronizer, make_request, make_response, parse_request,
     parse_response, parse_timed_telemetry,
 )
@@ -131,7 +131,7 @@ def test_crc_protected_telemetry_is_accepted_only_when_intact(monkeypatch):
     fake_bleak.BleakClient = object
     monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
     spec = importlib.util.spec_from_file_location(
-        "sender_crc_test", ROOT / "bluetooth_gateway" / "ble_s32_sender.py")
+        "sender_crc_test", ROOT / "bluetooth_sender" / "ble_s32_sender.py")
     sender = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sender)
     frame = sender.timed_telemetry("S32K344_HELLO_07", 42, 90002000, 17)
@@ -214,7 +214,7 @@ def test_sender_answers_sync_notify_while_business_send_is_off(monkeypatch):
     fake_bleak.BleakClient = object
     monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
     spec = importlib.util.spec_from_file_location(
-        "sender_sync_test", ROOT / "bluetooth_gateway" / "ble_s32_sender.py")
+        "sender_sync_test", ROOT / "bluetooth_sender" / "ble_s32_sender.py")
     sender = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sender)
     request = make_request(7, 1792000000000).encode("ascii")
@@ -264,7 +264,7 @@ def test_sender_answers_compact_sync_notify_while_business_send_is_off(monkeypat
     fake_bleak.BleakClient = object
     monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
     spec = importlib.util.spec_from_file_location(
-        "sender_compact_sync_test", ROOT / "bluetooth_gateway" / "ble_s32_sender.py")
+        "sender_compact_sync_test", ROOT / "bluetooth_sender" / "ble_s32_sender.py")
     sender = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sender)
     request = make_request(7, 1792000000000, version=2).encode("ascii")

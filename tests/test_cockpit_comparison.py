@@ -7,7 +7,7 @@ np = pytest.importorskip("numpy")
 from fastapi import HTTPException
 
 import server
-from hmi_comparison import compare_frames
+from backend.cockpit.cockpit_hmi_comparison import compare_frames
 
 
 def test_identical_hmi_images_pass():

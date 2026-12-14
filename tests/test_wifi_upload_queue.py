@@ -2,7 +2,7 @@
 import threading
 import unittest
 from unittest.mock import patch
-from jetson_edge.WiFi_Module import TelemetryUploader
+from jetson_edge.wifi.WiFi_Module import TelemetryUploader
 
 
 class UploadQueueTests(unittest.TestCase):
@@ -13,7 +13,7 @@ class UploadQueueTests(unittest.TestCase):
             release.wait(2)
             return True
         uploader = TelemetryUploader()
-        with patch('jetson_edge.WiFi_Module.forward_to_cloud', side_effect=slow):
+        with patch('jetson_edge.wifi.WiFi_Module.forward_to_cloud', side_effect=slow):
             uploader.start()
             try:
                 uploader.enqueue(b'first', ('127.0.0.1', 1), 1)

@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-require("../static/navigation-filter.js");
+require("../static/navigation/navigation-filter.js");
 const Filter = globalThis.VShieldNavigationFilter.NavigationFilter;
 const base = { latitude: 29.5, longitude: 106.5, coordinate_system: "WGS84", accuracy_m: 5, speed_kph: 0, captured_at_ms: 1000 };
 const filter = new Filter();

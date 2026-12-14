@@ -6,8 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import can_log_service as can_log_module
-from can_log_service import (
+import backend.cockpit.cockpit_can_log_service as can_log_module
+from backend.cockpit.cockpit_can_log_service import (
     CanLogNotFoundError,
     CanLogService,
     CanLogValidationError,

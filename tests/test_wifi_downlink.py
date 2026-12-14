@@ -2,8 +2,8 @@
 import socket
 import unittest
 from unittest.mock import patch
-import bms_wifi_sender as sender
-from jetson_edge.wifi_control_protocol import encode_command, parse_ack, parse_command
+from wifi_sender import bms_wifi_udp_sender as sender
+from jetson_edge.wifi.wifi_control_protocol import encode_command, parse_ack, parse_command
 
 
 class DownlinkTests(unittest.TestCase):
@@ -81,7 +81,7 @@ class DownlinkTests(unittest.TestCase):
         with patch.object(c, "tick", side_effect=tick), patch.object(sender, "ROUND_SECONDS", 15), \
                 patch.object(sender, "send_report", side_effect=lambda *args: records.append((c.active_time, args[3], args[4] if len(args) > 4 else False))):
             sender.run_round(self.pc, *self.esp.getsockname(), 1, control=c)
-        from wifi_ids import parse_charging_packet
+        from backend.wifi.wifi_ids import parse_charging_packet
         flood = [(at, parse_charging_packet(text)) for at, text, attack in records if attack]
         self.assertGreater(len(flood), 85)
         self.assertLessEqual(len(flood), 101)

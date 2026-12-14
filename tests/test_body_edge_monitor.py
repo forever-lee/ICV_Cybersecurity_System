@@ -2,12 +2,12 @@ from fastapi.testclient import TestClient
 from time import time
 
 import server
-from body_blf_monitor import edge_monitor_for
+from backend.body.body_blf_monitor import edge_monitor_for
 
 
 def test_inspector_ingest_is_isolated_from_body_state(monkeypatch):
     monkeypatch.setattr(server, "DASHBOARD_ACCESS_TOKEN", "dashboard-only-test-token")
-    client = TestClient(server.app)
+    client = TestClient(server.app, base_url="http://testserver:8001")
     vehicle_id = "VHC-INSPECTOR-TEST"
     body = server.registry.get(vehicle_id).body_snapshot()
     url = "/api/vehicles/{}/body/edge-monitor".format(vehicle_id)

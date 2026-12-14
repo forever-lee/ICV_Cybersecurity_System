@@ -1,6 +1,6 @@
-# ESP32 TCP 充电发送端
+# WiFi 充电发送端
 
-本目录是已经本机验证的 TCP1 发送端。根目录原 `bms_wifi_sender.py` 是旧 UDP 发送端，保留用于旧设备回退；TCP 部署请使用本目录。
+本目录是已经本机验证的 TCP1 发送端。同目录的 `bms_wifi_udp_sender.py` 是旧 UDP 发送端，保留用于旧设备回退；TCP 部署使用 `bms_wifi_sender.py`。
 
 ## 按 Jetson 教程启动
 
@@ -9,7 +9,7 @@
 保留教程的边缘接收启动方式，在一个终端运行：
 
 ```bash
-cd /home/nvidia/Code/jetson_1130
+cd /home/nvidia/Code/jetson_edge
 python start_edge.py
 ```
 

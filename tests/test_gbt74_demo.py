@@ -1,9 +1,9 @@
 import unittest
 from types import SimpleNamespace
 
-from bms_wifi_sender import build_report
-from wifi_ids import parse_charging_packet, detect_wifi_intrusion
-from jetson_edge.WiFi_Module import build_cloud_payload
+from wifi_sender.bms_wifi_udp_sender import build_report
+from backend.wifi.wifi_ids import parse_charging_packet, detect_wifi_intrusion
+from jetson_edge.wifi.WiFi_Module import build_cloud_payload
 
 
 class Gbt74DemoTests(unittest.TestCase):

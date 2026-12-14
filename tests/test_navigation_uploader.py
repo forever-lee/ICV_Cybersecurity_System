@@ -1,6 +1,6 @@
 import json
 
-from jetson_edge import navigation_uploader
+from jetson_edge.navigation import navigation_uploader
 
 
 class FakeResponse:

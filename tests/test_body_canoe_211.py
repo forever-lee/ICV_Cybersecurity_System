@@ -6,7 +6,7 @@ import server
 def test_one_shot_211_compares_two_can0_readbacks_without_changing_inspector(monkeypatch):
     monkeypatch.setattr(server, "CANOE_AGENT_AUTOSTART_ON_ATTACK", False)
     monkeypatch.setattr(server, "DASHBOARD_ACCESS_TOKEN", "")
-    client = TestClient(server.app)
+    client = TestClient(server.app, base_url="http://testserver:8001")
     vehicle_id = "VHC-CANOE-211-TEST"
     before = server.registry.get(vehicle_id).body_snapshot()
     attack_url = "/api/vehicles/{}/body/canoe-attack".format(vehicle_id)
@@ -37,7 +37,7 @@ def test_one_shot_211_compares_two_can0_readbacks_without_changing_inspector(mon
 def test_211_status_bit_reports_its_actual_function(monkeypatch):
     monkeypatch.setattr(server, "CANOE_AGENT_AUTOSTART_ON_ATTACK", False)
     monkeypatch.setattr(server, "DASHBOARD_ACCESS_TOKEN", "")
-    client = TestClient(server.app)
+    client = TestClient(server.app, base_url="http://testserver:8001")
     vehicle_id = "VHC-CANOE-211-STATUS"
     attack_url = "/api/vehicles/{}/body/canoe-attack".format(vehicle_id)
     command = client.post(attack_url, json={"attack_type": "CAN消息重放"}).json()["command"]
@@ -54,3 +54,11 @@ def test_211_status_bit_reports_its_actual_function(monkeypatch):
         "Authorization": "Bearer {}".format(server.INGEST_TOKEN)})
     assert response.json()["command"]["detected_frame"]["changed_functions"] == [
         "ESP扭矩请求激活"]
+
+
+def test_canoe_feature_switch_rejects_attack(monkeypatch):
+    monkeypatch.setattr(server, "CANOE_ENABLED", False)
+    client = TestClient(server.app, base_url="http://testserver:8001")
+    response = client.post("/api/vehicles/VHC-CANOE-DISABLED/body/canoe-attack", json={})
+    assert response.status_code == 503
+    assert "未启用" in response.json()["detail"]

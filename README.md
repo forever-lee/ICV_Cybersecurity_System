@@ -4,13 +4,17 @@ WiFi B 版新增 TX/RX、周期状态查询和手动攻击模拟。烧录、启�
 
 WiFi 暂停/恢复的本地测试与 Jetson 部署见 [WiFi 下行操作说明](WIFI下行_本地操作说明.md)。本版通过 Jetson、有线 S32K、ESP32 透传将命令送到发送脚本，取得脚本 ACK 后才更新页面执行状态。
 
-电脑 A 同时运行云端服务、Web 页面和 `ble_s32_sender.py`；Jetson 统一运行视频、导航、蓝牙、WiFi 和车身域边缘端。Jetson 的完整操作见 [`jetson_edge/README.md`](jetson_edge/README.md)。
+电脑 A 运行云端服务和 Web 页面；Jetson 统一运行视频、导航、蓝牙、WiFi 和车身域边缘端。WiFi 与蓝牙发送端可按现场连接条件运行在电脑或 Jetson，蓝牙也可由手机发送；这些发送端需要单独启动。Jetson 的完整操作见 [`jetson_edge/README.md`](jetson_edge/README.md)，部署说明见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
+
+## 代码目录
+
+云端业务代码位于 `backend/`，Jetson 运行代码位于可整体部署的 `jetson_edge/`。两端各自携带 `video/video_stream_protocol.py`，协议版本需保持一致。CANoe 的 Windows 代理及工程文件保留在独立的 `canoe_gateway/`。完整目录见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
 
 ## 云端文件
 
 - `run_cloud.py`：云端启动入口和运行配置。
-- `server.py`：FastAPI、WebSocket、视频中继、车辆遥测、导航和座舱图像比对服务。
-- `hmi_comparison.py`：智能座舱 Expected/Actual 图像比对算法。
+- `backend/app.py`：FastAPI、WebSocket、视频中继、车辆遥测、导航和座舱图像比对服务。
+- `backend/cockpit/cockpit_hmi_comparison.py`：智能座舱 Expected/Actual 图像比对算法。
 - `stream_protocol.py`：云端与 Jetson 共用的二进制帧协议。
 - `static/`：管理大屏及免口令 VHC-001 只读视频页面。
 - `requirements.txt`：云端 Python 依赖。
@@ -30,7 +34,7 @@ GET /api/cockpit/can-flow/replay?log_id=<id>&feature_id=<feature>
 
 ## 电脑 A：启动云端与 Web
 
-上传 Token、网页访问口令和两条 cpolar 地址保留在 `run_cloud.py` 中。默认使用公网模式，电脑 A 可直接启动：
+默认上传 Token、网页访问口令和两条 cpolar 地址位于 `run_cloud.py` 中；ECS 部署可通过 `VEHICLE_INGEST_TOKEN` 环境变量覆盖默认上传令牌。默认使用公网模式，电脑 A 可直接启动：
 
 ```powershell
 D:\Anconda\envs\TM\python.exe run_cloud.py
@@ -40,12 +44,12 @@ D:\Anconda\envs\TM\python.exe run_cloud.py
 
 局域网模式的数据与网页地址为 `http://<笔记本局域网IPv4>:8001`，视频上传和播放地址为 `ws://<笔记本局域网IPv4>:8002`。公网模式将两处的 `CLOUD_NETWORK_MODE` 设为 `"public"`，继续使用 cpolar。笔记本 IP 不写入默认值；局域网模式未填写时会直接报错。
 
-部署到阿里云 ECS 时，在 ECS 的 `run_cloud.py` 和 Jetson 的 `start_edge.py` 中都设置 `CLOUD_NETWORK_MODE = "ecs"`、`CLOUD_ECS_PUBLIC_IP = "<实例公网IPv4>"`，分别运行后端和边缘端。网页与数据使用 `https://<实例公网IPv4>:8001`，两路视频使用 `wss://<实例公网IPv4>:8002`。后端启动前必须将该公网 IP 的可信证书和私钥放在后端目录 `.tls/fullchain.pem`、`.tls/privkey.pem`。实例停机后公网 IP 可能变化，重新启动时要核对并同步更新两处代码与证书。ECS 安全组需要允许两端访问 TCP 8001、8002。
+部署到阿里云 ECS 时，在 ECS 的 `run_cloud.py` 和 Jetson 的 `start_edge.py` 中都设置 `CLOUD_NETWORK_MODE = "ecs"`、`CLOUD_ECS_PUBLIC_IP = "<实例公网IPv4>"`，分别运行后端和边缘端。浏览器、Jetson 和远端 CANoe 均通过公网 443 访问 `https://<实例公网IPv4>`，视频使用 `wss://<实例公网IPv4>`；Nginx 在本机转发至 8001/8002。三端可以沿用相同的源码默认上传令牌，也可通过 `VEHICLE_INGEST_TOKEN` 统一更换。后端启动前必须将该公网 IP 的可信证书和私钥放在后端目录 `.tls/fullchain.pem`、`.tls/privkey.pem`。实例停机后公网 IP 可能变化，重新启动时要核对并同步更新两处代码与证书。部署和旧端口迁移步骤见 [`阿里云ECS_Web部署指南.md`](阿里云ECS_Web部署指南.md)。
 
 其他配置位于 [`run_cloud.py`](run_cloud.py) 顶部：
 
 - `PUBLIC_DATA_URL`、`PUBLIC_VIDEO_WS_URL`：cpolar 映射后的公网地址；
-- `INGEST_TOKEN`：Jetson 上传数据使用的 Token，必须与 `start_edge.py` 中的 `DEFAULT_VEHICLE_INGEST_TOKEN` 一致；
+- `INGEST_TOKEN`：Jetson 上传数据使用的 Token；ECS 模式可由环境变量 `VEHICLE_INGEST_TOKEN` 覆盖，必须与 Jetson 和远端 CANoe 代理一致；
 - `DASHBOARD_ACCESS_TOKEN`：管理大屏访问口令；
 - `HOST`、`PORT`、`VIDEO_PORT`：云端监听地址、数据端口和视频端口。
 
@@ -131,7 +135,7 @@ BMS 报文产生端（电脑 A 或电脑 B，连接 S32K344_WIFI）
   → cpolar 公网映射 / 电脑 A 云端 8001
   → WiFi 充电状态、报文历史与 IDS 告警页面
 
-电脑 A 的笔记本运行 bluetooth_gateway/ble_s32_sender.py
+电脑 A 的笔记本运行 bluetooth_sender/ble_s32_sender.py
   → BLE 写入 nRF52840
   → UART 转交蓝牙板（192.168.4.20）
   → 以太网 UDP 5000
@@ -144,12 +148,12 @@ BMS 报文产生端（电脑 A 或电脑 B，连接 S32K344_WIFI）
 返回云端。发送进程不直接访问云端。也可在 CMD 输入 `on`/`off` 仅控制本机；
 该本机操作不充当网页命令 ACK。蓝牙端到端延迟须在四时间戳硬件同步成功后
 才显示估算值；否则仍显示“待时间同步”。详见
-[`bluetooth_gateway/README.md`](bluetooth_gateway/README.md)。
+[`bluetooth_sender/README.md`](bluetooth_sender/README.md)。
 
 车身板（192.168.4.31）UDP 7100
   → Jetson body_edge_agent.py
   → HTTP/HTTPS 上传
-  → 电脑 A server.py
+  → 电脑 A backend/app.py
   → 车身域 Web 页面
 
 车身操作联调按钮
@@ -228,7 +232,7 @@ WiFi 链路中的 `192.168.3.x` 仅用于 BMS 报文产生端与 ESP32 热点之
 
 ## 智能座舱图像比对
 
-座舱页面复用现有 Jetson 摄像头视频链路，不需要额外启动座舱边缘进程。浏览器可以采集当前中控画面，也可以上传不超过 4 MB 的 JPEG、PNG 或 WebP 图片，然后由电脑 A 上的 `hmi_comparison.py` 与本地参考图库进行比对。
+座舱页面复用现有 Jetson 摄像头视频链路，不需要额外启动座舱边缘进程。浏览器可以采集当前中控画面，也可以上传不超过 4 MB 的 JPEG、PNG 或 WebP 图片，然后由电脑 A 上的 `backend/cockpit/cockpit_hmi_comparison.py` 与本地参考图库进行比对。
 
 云端需要安装 OpenCV 与 NumPy：
 
@@ -244,14 +248,14 @@ python -m pip install -r requirements.txt
 
 ## WiFi 充电报文演示
 
-这一套演示把电脑端模拟的 BMS 充电报文，经 ESP32、S32K344 和 Jetson 转发到云端页面。WiFi 接收器位于 [`jetson_edge/WiFi_Module.py`](jetson_edge/WiFi_Module.py)，报文产生器位于根目录的 [`bms_wifi_sender.py`](bms_wifi_sender.py)。
+这一套演示把 WiFi 发送端模拟的 BMS 充电报文，经 ESP32、S32K344 和 Jetson 转发到云端页面。推荐运行 TCP 版 `wifi_sender/bms_wifi_sender.py`；旧版 UDP 脚本只用于旧设备回退。WiFi 接收器位于 [`jetson_edge/wifi/WiFi_Module.py`](jetson_edge/wifi/WiFi_Module.py)，报文产生器位于 [`wifi_sender/`](wifi_sender/README.md)：TCP 版为 `bms_wifi_sender.py`，旧版 UDP 为 `bms_wifi_udp_sender.py`。
 
 ### 设备职责
 
 | 设备 | 需要运行的文件 | 作用 |
 | --- | --- | --- |
 | 电脑 A（后端） | `run_cloud.py` | 接收 Jetson 转发的 HTTP 报文并显示网页 |
-| 电脑 B（BMS 模拟端） | `bms_wifi_sender.py` | 连接 ESP32 热点，持续发送正常/异常充电报文 |
+| 电脑 B 或 Jetson（BMS 模拟端） | `wifi_sender/bms_wifi_sender.py`（TCP） | 连接 ESP32 热点，持续发送正常/异常充电报文 |
 | ESP32 + S32K344 | 已烧录的板端固件 | ESP32 接收 WiFi UDP；S32K344 通过以太网转发 UDP |
 | Jetson | `jetson_edge/start_edge.py` | 唯一手动启动入口；自动以子进程运行 `WiFi_Module.py` 等全部边缘组件 |
 | 交换机 | 无需运行程序 | 连接板端设备、摄像头和 Jetson `eno1`；电脑 A 可选接入 |
@@ -295,13 +299,13 @@ Jetson 必须同时具备两条网络：`eno1` 固定为 `192.168.4.100/24`，�
 
    `start_edge.py` 会打印每个设备的 `[PING OK]` 或 `[PING FAIL]`，再显示统一启动的组件列表。WiFi 子进程日志位于 `jetson_edge/logs/wifi.log`；成功转发时该日志会记录 `CLOUD : accepted`。
 
-3. **电脑 B：启动 BMS 报文产生器。** 电脑 B 先连接 `S32K344_WIFI` 热点，再进入仓库根目录运行：
+3. **电脑 B 或 Jetson：启动 TCP BMS 报文产生器。** 发送设备先连接 `S32K344_WIFI` 热点，再进入仓库根目录运行：
 
    ```powershell
-   python bms_wifi_sender.py
+   python -m wifi_sender.bms_wifi_sender
    ```
 
-   程序会先检查热点 `192.168.3.1`，倒数 3 秒后开始发送。每秒一条充电报文；每轮 120 秒，随机插入 1～3 条 SOC 突变报文用于 IDS 演示。`Ctrl+C` 可停止。
+   TCP 发送端的连接和运行参数见 [`wifi_sender/README.md`](wifi_sender/README.md)。`Ctrl+C` 可停止。
 
 #### 使用 cpolar 公网映射
 

@@ -29,11 +29,13 @@ CAN_FLOW_MAX_REPLAY_FRAMES = 6000
 # 网络模式：public 使用 cpolar；lan 和 ecs 需在后端与 Jetson 上填写相同的目标 IP。
 CLOUD_NETWORK_MODE = "public"  # "public"（cpolar）、"lan" 或 "ecs"
 CLOUD_LAN_IP = ""  # lan 模式填写笔记本的局域网 IPv4
-CLOUD_ECS_PUBLIC_IP = ""  # ecs 模式填写实例运行后的公网 IPv4
+CLOUD_ECS_PUBLIC_IP = "8.137.118.230"  # ecs 模式填写实例运行后的公网 IPv4
 CLOUD_ECS_CERT_FILE = BASE_DIR / ".tls" / "fullchain.pem"
 CLOUD_ECS_KEY_FILE = BASE_DIR / ".tls" / "privkey.pem"
 PUBLIC_DATA_URL = "https://icvseclxy.vip.cpolar.cn"
 PUBLIC_VIDEO_WS_URL = "wss://icvsecvideo.vip.cpolar.cn"
+
+
 def cloud_urls(mode, lan_ip, ecs_ip=""):
     mode = mode.strip().lower()
     if mode == "public":
@@ -49,7 +51,8 @@ def cloud_urls(mode, lan_ip, ecs_ip=""):
     except ipaddress.AddressValueError as exc:
         raise SystemExit("{} 必须是有效的 IPv4 地址".format(setting)) from exc
     if mode == "ecs":
-        return "https://{}:{}".format(address, PORT), "wss://{}:{}".format(address, VIDEO_PORT)
+        # Browsers and remote agents share the HTTPS reverse proxy on 443.
+        return "https://{}".format(address), "wss://{}".format(address)
     return "http://{}:{}".format(address, PORT), "ws://{}:{}".format(address, VIDEO_PORT)
 
 
@@ -62,15 +65,16 @@ WEBSCAN_PUBLIC_URL = os.getenv(
     "WEBSCAN_PUBLIC_URL", "https://7bc8928e.r7.nas.cpolar.cn"
 )
 
-# 必须与 jetson_edge 中配置的 VEHICLE_INGEST_TOKEN 完全一致。
-# 部署到公网前请替换为足够长的随机字符串。
-INGEST_TOKEN = "vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0"
+# 三端默认令牌保持一致；公网部署可通过环境变量覆盖。
+DEFAULT_INGEST_TOKEN = "vcl_687Nfse29GsoYlX0j8hPaK4ctMv_5g4nXBeYpy1Obu0"
+INGEST_TOKEN = os.getenv("VEHICLE_INGEST_TOKEN", "").strip() or DEFAULT_INGEST_TOKEN
 
 # 公网页面的独立访问口令，不要与车端上传令牌混用。
 DASHBOARD_ACCESS_TOKEN = "autocan4023"
 
 # 网页点击攻击按钮时按需启动本机 CANoe 代理；手动关闭 CANoe 后代理退出。
 # 云端与 CANoe 分处两台电脑时，可设为 0 并在 CANoe 电脑上手动运行代理。
+CANOE_ENABLED = os.getenv("CANOE_ENABLED", "0").strip().lower() not in {"0", "false", "no", "off"}
 CANOE_AGENT_AUTOSTART_ON_ATTACK = os.getenv(
     "CANOE_AGENT_AUTOSTART_ON_ATTACK", "0"
 ).strip().lower() in {"1", "true", "yes", "on"}
@@ -116,6 +120,7 @@ os.environ["CAN_MATRIX_PATH"] = CAN_MATRIX_PATH
 os.environ["CAN_FLOW_MAX_REPLAY_FRAMES"] = str(
     CAN_FLOW_MAX_REPLAY_FRAMES
 )
+os.environ["CANOE_ENABLED"] = "1" if CANOE_ENABLED else "0"
 os.environ["CANOE_AGENT_AUTOSTART_ON_ATTACK"] = (
     "1" if CANOE_AGENT_AUTOSTART_ON_ATTACK else "0"
 )
@@ -135,6 +140,7 @@ import uvicorn
 
 if __name__ == "__main__":
     ecs_tls = CLOUD_NETWORK_MODE.strip().lower() == "ecs"
+    bind_host = "127.0.0.1" if ecs_tls else HOST
     if ecs_tls:
         for cert_path in (CLOUD_ECS_CERT_FILE, CLOUD_ECS_KEY_FILE):
             if not cert_path.is_file():
@@ -146,7 +152,7 @@ if __name__ == "__main__":
         viewer_env["BLUETOOTH_TX_VIEWER_TOKEN"] = DASHBOARD_ACCESS_TOKEN
         try:
             tx_viewer = subprocess.Popen(
-                [sys.executable, str(BASE_DIR / "bluetooth_tx_viewer.py")],
+                [sys.executable, str(BASE_DIR / "backend" / "bluetooth" / "bluetooth_tx_viewer.py")],
                 env=viewer_env,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
@@ -154,10 +160,15 @@ if __name__ == "__main__":
             print("蓝牙 TX 展示窗口未能打开：{}".format(exc), flush=True)
     print("=" * 64)
     print("V-SHIELD 智能网联汽车攻防平台正在启动")
-    print("本机访问：http://127.0.0.1:{}".format(PORT))
+    print("本机访问：{}://127.0.0.1:{}".format("https" if ecs_tls else "http", PORT))
     print("网络模式：{}".format(CLOUD_NETWORK_MODE))
     print("数据与网页：{}".format(PUBLIC_DASHBOARD_URL))
-    print("视频上传与播放：{} -> 本机 {}".format(VIDEO_PUBLIC_WS_URL, VIDEO_PORT))
+    if ecs_tls:
+        print("视频播放与 Jetson 上传：{}（HTTPS 443 反向代理）".format(VIDEO_PUBLIC_WS_URL))
+        print("CANoe 代理与 Jetson 数据上传：{}".format(PUBLIC_DASHBOARD_URL))
+        print("后端监听：{}:{}、{}:{}（仅本机）".format(bind_host, PORT, bind_host, VIDEO_PORT))
+    else:
+        print("视频上传与播放：{} -> 本机 {}".format(VIDEO_PUBLIC_WS_URL, VIDEO_PORT))
     print("公网访问口令：{}".format(DASHBOARD_ACCESS_TOKEN))
     print("CANoe按需启动：网页攻击按钮（配置：{}）".format(CANOE_CONFIG_PATH))
     print("请保持此窗口运行；视频与定位由 Jetson 边缘端上传")
@@ -167,12 +178,12 @@ if __name__ == "__main__":
         # the same in-memory vehicle registry and short-lived video tickets.
         with ExitStack() as listeners:
             sockets = [
-                listeners.enter_context(socket.create_server((HOST, port), backlog=2048))
+                listeners.enter_context(socket.create_server((bind_host, port), backlog=2048))
                 for port in (PORT, VIDEO_PORT)
             ]
             config = uvicorn.Config(
                 "server:app",
-                host=HOST,
+                host=bind_host,
                 port=PORT,
                 reload=False,
                 log_level="info",

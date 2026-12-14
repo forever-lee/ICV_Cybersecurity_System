@@ -11,6 +11,7 @@ dist/
 # Local environments and secrets
 .env
 .tls/
+.secrets/
 .env.*
 !.env.example
 .venv/

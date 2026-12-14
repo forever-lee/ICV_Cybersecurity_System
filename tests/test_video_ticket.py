@@ -1,4 +1,4 @@
-from video_ticket import issue_video_ticket, verify_video_ticket
+from backend.video.video_ticket import issue_video_ticket, verify_video_ticket
 
 
 def test_ticket_is_bound_to_vehicle_camera_and_expiration():

@@ -13,17 +13,17 @@
 ## 文件
 
 - `start_edge.py`：唯一推荐入口，同时监管车身域、蓝牙域、WiFi、GPS、camera-001 和 camera-002。
-- `body_edge_agent.py`：接收 S32K344 UDP/串口数据、对时、控制和云端上传。
-- `body_protocol.py`：车身域二进制协议编解码。
-- `WiFi_Module.py`：WiFi 充电遥测接收和云端转发。
-- `bluetooth_edge_agent.py`：监听 S32K344 的 UDP 5000 报文，校验、去重并可靠上传云端。
+- `body/body_edge_agent.py`：接收 S32K344 UDP/串口数据、对时、控制和云端上传。
+- `body/body_protocol.py`：车身域二进制协议编解码。
+- `wifi/WiFi_Module.py`：WiFi 充电遥测接收和云端转发。
+- `bluetooth/bluetooth_edge_agent.py`：监听 S32K344 的 UDP 5000 报文，校验、去重并可靠上传云端。
 - `bluetooth_control_protocol.py`：蓝牙网页启停帧与 ACK 的 CRC 协议。
-- `bluetooth_time_sync.py`：蓝牙四时间戳对时协议和短时单调时钟映射。
-- `run_vehicle_jetson.py`：单路摄像头环境检查与参数组装。
-- `h264_vehicle_agent.py`：RTSP/fMP4 采流上传实现（同时支持 H.264/H.265）。
-- `stream_protocol.py`：边缘端与云端二进制协议。
-- `navigation_gps.py`：读取 `/dev/ttyTHS1` NMEA 并更新定位 JSON。
-- `navigation_uploader.py`：独立上传定位 JSON；没有可用摄像头时地图仍可接收车辆位置。
+- `bluetooth/bluetooth_time_sync.py`：蓝牙四时间戳对时协议和短时单调时钟映射。
+- `video/run_vehicle_jetson.py`：单路摄像头环境检查与参数组装。
+- `video/h264_vehicle_agent.py`：RTSP/fMP4 采流上传实现（同时支持 H.264/H.265）。
+- `video/video_stream_protocol.py`：边缘端与云端二进制协议。
+- `navigation/navigation_gps.py`：读取 `/dev/ttyTHS1` NMEA 并更新定位 JSON。
+- `navigation/navigation_uploader.py`：独立上传定位 JSON；没有可用摄像头时地图仍可接收车辆位置。
 - `requirements_jetson.txt`：Python 依赖。
 
 `logs/`、`*.pid`、`navigation_live.json` 均为运行时自动生成，不属于源码。
@@ -42,10 +42,21 @@
 GPS 默认使用 `/dev/ttyTHS1`，波特率 `38400`。两路摄像头共享同一块 Jetson 的 GPS 数据。
 
 Jetson 的有线网口地址为 `192.168.4.100/24`，网卡名由代码按地址自动识别；当前机器显示为 `enP1p1s0`。`start_edge.py` 启动时会先 Ping 上表中的两路摄像头、车身板、WiFi 板和蓝牙板，并逐项打印 `[PING OK]` 或 `[PING FAIL]`。设备暂时不可达不会阻止其他组件启动。如需指定网卡，可设置 `BODY_NETWORK_INTERFACE`。
+
+当前 Jetson 的三张业务网卡分工：
+
+| 网卡 | 当前地址 | 用途 |
+|---|---|---|
+| `enP1p1s0` | `192.168.4.100/24` | 接交换机，访问车身板、摄像头等 `192.168.4.0/24` 设备 |
+| `enP8p1s0` | `192.168.1.105/24` | 接路由器，作为到 ECS 公网 IP 的默认出口 |
+| `wlP7p1s0` | 当前 `192.168.1.187/24` | 以后接 ESP32 热点，供 WiFi 域通信 |
+
+截图中的默认路由优先走 `enP8p1s0`（metric 100），当前 WiFi 路由 metric 600。切换到 ESP32 热点后，应使**该 WiFi 连接**不安装默认路由，避免断开 Jetson 到 ECS 的上传链路；在 NetworkManager 中可对 ESP32 的连接配置执行 `nmcli connection modify "<ESP32连接名>" ipv4.never-default yes ipv6.never-default yes`，然后重新连接并用 `ip route` 核对默认路由仍为 `enP8p1s0`。ESP32 热点网段也应与交换机的 `192.168.4.0/24` 不同，避免路由冲突。Jetson 通过公网 443 主动连接云端，ECS 安全组无需维护 Jetson 的动态公网出口 IP。
+
 车身域状态报文使用 UDP 7100，控制和对时使用 UDP 7101。
 网页车身联调命令也经 UDP 7101 下发；K3 在 CAN0 回读后，通过 UDP 7100
-返回带命令序号的确认状态。更新该功能时，需将新版 `body_protocol.py` 和
-`body_edge_agent.py` 一并复制到 Jetson，并重新启动 `start_edge.py`。
+返回带命令序号的确认状态。更新该功能时，需将新版 `body/body_protocol.py` 和
+`body/body_edge_agent.py` 一并复制到 Jetson，并重新启动 `start_edge.py`。
 
 ## 安装和运行
 
@@ -55,7 +66,7 @@ python3 -m pip install --user -r requirements_jetson.txt
 python3 start_edge.py
 ```
 
-Jetson 只需手动运行上述 `start_edge.py`。它会自动以子进程启动并监管 `WiFi_Module.py`、`bluetooth_edge_agent.py`、`body_edge_agent.py`、`navigation_gps.py`、`navigation_uploader.py` 和两路摄像头上传进程；不要再分别启动这些脚本。导航上传独立于摄像头上传器，因此设置 `EDGE_VEHICLE_ID` 后，即使所有摄像头均禁用或不可达，GPS 位置仍会上传云端。
+Jetson 只需手动运行上述 `start_edge.py`。它会自动以子进程启动并监管 `wifi/WiFi_Module.py`、`bluetooth/bluetooth_edge_agent.py`、`body/body_edge_agent.py`、`navigation/navigation_gps.py`、`navigation/navigation_uploader.py` 和两路摄像头上传进程；不要再分别启动这些脚本。导航上传独立于摄像头上传器，因此设置 `EDGE_VEHICLE_ID` 后，即使所有摄像头均禁用或不可达，GPS 位置仍会上传云端。
 
 串口 GNSS 暂时不可用时，可显式启用公网 IP 粗略定位。该功能默认关闭；启用后，NMEA 数据超过 15 秒未更新才会使用 IP 定位，默认每 10 分钟刷新一次 GeoIP、每 5 秒向云端续传一次粗略位置，NMEA 恢复后自动切回：
 
@@ -97,9 +108,9 @@ CLOUD_NETWORK_MODE = "lan"
 CLOUD_LAN_IP = "192.168.1.10"  # 示例；改成笔记本的实际局域网 IPv4
 ```
 
-两台设备写入相同的 IP 后，仍直接运行 `python run_cloud.py` 和 `python3 start_edge.py`。数据上传使用 `http://<笔记本局域网IPv4>:8001`，两路视频上传使用 `ws://<笔记本局域网IPv4>:8002`。`CLOUD_LAN_IP` 不设默认值，IP 变化后须在两台设备上同步修改；将 `CLOUD_NETWORK_MODE` 设为 `"public"` 时继续使用两条 cpolar 隧道。以后 cpolar 域名或 Token 变化时，修改 `start_edge.py` 顶部的 `DEFAULT_CLOUD_HTTP_URL`、`DEFAULT_CLOUD_WS_URL` 和 `DEFAULT_VEHICLE_INGEST_TOKEN`。
+两台设备写入相同的 IP 后，仍直接运行 `python run_cloud.py` 和 `python3 start_edge.py`。数据上传使用 `http://<笔记本局域网IPv4>:8001`，两路视频上传使用 `ws://<笔记本局域网IPv4>:8002`。`CLOUD_LAN_IP` 不设默认值，IP 变化后须在两台设备上同步修改。将 `CLOUD_NETWORK_MODE` 设为 `"public"` 时继续使用两条 cpolar 隧道：Jetson 连接原有的 HTTPS/WSS 域名（公网 URL 不附加端口），由 cpolar 分别转发到本机 `127.0.0.1:8001` 和 `127.0.0.1:8002`。以后 cpolar 域名或 Token 变化时，修改 `start_edge.py` 顶部的 `DEFAULT_CLOUD_HTTP_URL`、`DEFAULT_CLOUD_WS_URL` 和 `DEFAULT_VEHICLE_INGEST_TOKEN`。
 
-阿里云 ECS 模式在 ECS 的 `run_cloud.py` 和 Jetson 的 `start_edge.py` 中都设置 `CLOUD_NETWORK_MODE = "ecs"`、`CLOUD_ECS_PUBLIC_IP = "<实例公网IPv4>"`。Jetson 将数据传到 `https://<实例公网IPv4>:8001`，两路视频传到 `wss://<实例公网IPv4>:8002`；ECS 后端必须配置该 IP 的可信 TLS 证书。ECS 实例重启后先核对公网 IP；如有变化，更新两处变量和证书并重启进程。
+阿里云 ECS 模式在 ECS 的 `run_cloud.py` 和 Jetson 的 `start_edge.py` 中都设置 `CLOUD_NETWORK_MODE = "ecs"`、`CLOUD_ECS_PUBLIC_IP = "<实例公网IPv4>"`。浏览器和 Jetson 均通过 Nginx 的公网 443 访问：数据上传为 `https://<实例公网IPv4>`，视频上传为 `wss://<实例公网IPv4>`；云端内部的 8001、8002 仅监听本机。ECS 后端必须配置该 IP 的可信 TLS 证书。云端与 Jetson 都不设置 `VEHICLE_INGEST_TOKEN` 时沿用相同的源码默认值；如需更换，在两端和远端 CANoe 代理设置同一个新值。ECS 实例重启后先核对公网 IP；如有变化，更新两处变量和证书并重启进程。
 
 板端与摄像头地址的源码默认值位于 `start_edge.py` 的 `device_ping_targets()` 和 `build_components()`：
 
@@ -171,7 +182,7 @@ Jetson 蓝牙代理会独立使用云端 `/healthz` 测量两机时钟偏差，�
 `BLUETOOTH_TIME_SYNC_INTERVAL_SECONDS`、`BLUETOOTH_TIME_SYNC_MAX_AGE_SECONDS`、
 `BLUETOOTH_TIME_SYNC_MAX_RTT_MS`、`BLUETOOTH_TIME_SYNC_REQUEST_TIMEOUT_SECONDS`、
 `BLUETOOTH_TIME_SYNC_MAX_OFFSET_JUMP_MS`。复制代码到 Ubuntu 时，务必同时更新
-`bluetooth_edge_agent.py`、`bluetooth_time_sync.py` 和 `start_edge.py`，再重启
+`bluetooth/bluetooth_edge_agent.py`、`bluetooth/bluetooth_time_sync.py` 和 `start_edge.py`，再重启
 统一边缘进程；S32K344 也须烧录支持 `BTSYNC` 转发的新固件。
 
 设置 `BODY_ENABLED=0`、`BLUETOOTH_ENABLED=0`、`WIFI_ENABLED=0`、`GPS_ENABLED=0`、
@@ -193,6 +204,6 @@ Jetson 蓝牙代理会独立使用云端 `/healthz` 测量两机时钟偏差，�
 
 ## 已排除的旧文件
 
-- `gps_monitor.py`：只打印串口状态，不生成云端使用的导航数据，已由 `navigation_gps.py` 完整替代。
+- `gps_monitor.py`：只打印串口状态，不生成云端使用的导航数据，已由 `navigation/navigation_gps.py` 完整替代。
 - 旧日志、PID、临时 JSON：运行产物，不进入源码包。
 - 电脑测试启动器和云端服务代码：不属于 Jetson 边缘端。

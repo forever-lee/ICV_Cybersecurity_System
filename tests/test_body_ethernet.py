@@ -1,4 +1,4 @@
-from jetson_edge.body_protocol import (
+from jetson_edge.body.body_protocol import (
     build_time_sync_packet,
     decode_serial_packet,
     ethernet_payload,

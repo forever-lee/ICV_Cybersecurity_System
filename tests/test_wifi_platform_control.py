@@ -7,10 +7,10 @@ import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 import server
-from wifi_control import WifiControl
-from bms_wifi_sender import SenderControl, build_report
-from jetson_edge.wifi_control_agent import WifiControlAgent
-from jetson_edge.wifi_control_protocol import parse_ack
+from backend.wifi.wifi_control import WifiControl
+from wifi_sender.bms_wifi_udp_sender import SenderControl, build_report
+from jetson_edge.wifi.wifi_control_agent import WifiControlAgent
+from jetson_edge.wifi.wifi_control_protocol import parse_ack
 
 
 class PlatformLoopTests(unittest.TestCase):
@@ -20,7 +20,7 @@ class PlatformLoopTests(unittest.TestCase):
                         patch.object(server, "registry", server.Registry())]
         for item in self.patches:
             item.start()
-        self.client = TestClient(server.app)
+        self.client = TestClient(server.app, base_url="http://testserver:8001")
         self.headers = {"Authorization": "Bearer test-edge"}
         self.client.cookies.set("vcl_access", "test-ui")
         self.path = "/api/vehicles/VHC-001/wifi"
@@ -125,7 +125,7 @@ class PlatformLoopTests(unittest.TestCase):
         count = self.control.tx_count
         self.http("/ack", receipt)
         self.assertEqual(count, self.control.tx_count)
-        with TestClient(server.app) as other:
+        with TestClient(server.app, base_url="http://testserver:8001") as other:
             self.assertEqual(other.get(self.path + "/control/next").status_code, 401)
             self.assertEqual(other.post(self.path + "/control", json={"command": "pause"}).status_code, 401)
             self.assertEqual(other.post(self.path + "/control/ack", json={}).status_code, 401)

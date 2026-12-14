@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from wifi_ids import detect_wifi_intrusion, parse_charging_packet
+from backend.wifi.wifi_ids import detect_wifi_intrusion, parse_charging_packet
 
 
 class WifiIdsTests(unittest.TestCase):

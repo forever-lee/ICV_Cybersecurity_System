@@ -13,8 +13,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-SENDER_PATH = ROOT / "bluetooth_gateway" / "ble_s32_sender.py"
-APP_PATH = ROOT / "static" / "app.js"
+SENDER_PATH = ROOT / "bluetooth_sender" / "ble_s32_sender.py"
+APP_PATH = ROOT / "static" / "bluetooth" / "bluetooth-ui.js"
 INDEX_PATH = ROOT / "static" / "index.html"
 
 
@@ -296,7 +296,7 @@ def test_sender_cmd_and_hardware_commands_share_one_state(monkeypatch):
 
 
 def test_notify_framing_and_ack_use_shared_crc_protocol(monkeypatch):
-    from jetson_edge.bluetooth_control_protocol import make_ack, make_command
+    from jetson_edge.bluetooth.bluetooth_control_protocol import make_ack, make_command
 
     sender = load_sender(monkeypatch)
     command = make_command(12, "off", 1791950000123, "A1B2C3D4E5F60708").encode("ascii")
@@ -317,7 +317,7 @@ def test_notify_framing_and_ack_use_shared_crc_protocol(monkeypatch):
 
 
 def test_cloud_downlink_prints_tx_and_acknowledges_once(monkeypatch, capsys):
-    from jetson_edge.bluetooth_control_protocol import make_message, make_message_ack
+    from jetson_edge.bluetooth.bluetooth_control_protocol import make_message, make_message_ack
 
     sender = load_sender(monkeypatch)
     frame = make_message(23, "云端 hello", 1791950000123, "A1B2C3D4E5F60708").encode("ascii")
@@ -365,7 +365,7 @@ def test_cloud_downlink_prints_tx_and_acknowledges_once(monkeypatch, capsys):
 
 
 def test_duplicate_notify_command_reuses_ack_without_reapplying(monkeypatch):
-    from jetson_edge.bluetooth_control_protocol import make_command
+    from jetson_edge.bluetooth.bluetooth_control_protocol import make_command
 
     sender = load_sender(monkeypatch)
     frame = make_command(8, "off", 1791950000123, "A1B2C3D4E5F60708").encode("ascii")

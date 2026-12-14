@@ -1,4 +1,4 @@
-from jetson_edge.WiFi_Module import build_cloud_payload, extract_sender_time_ms
+from jetson_edge.wifi.WiFi_Module import build_cloud_payload, extract_sender_time_ms
 
 
 def test_computer_b_timestamp_becomes_latency_source():

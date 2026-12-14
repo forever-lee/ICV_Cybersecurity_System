@@ -12,8 +12,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import server
-from jetson_edge.bluetooth_edge_agent import ControlWorker, decode_ack_datagram, decode_datagram, is_recent_duplicate
-from jetson_edge.bluetooth_control_protocol import (make_ack, make_command, make_message,
+from jetson_edge.bluetooth.bluetooth_edge_agent import ControlWorker, decode_ack_datagram, decode_datagram, is_recent_duplicate
+from jetson_edge.bluetooth.bluetooth_control_protocol import (make_ack, make_command, make_message,
     make_message_ack, parse_ack, parse_command, parse_message, parse_message_ack)
 from fastapi.testclient import TestClient
 
@@ -186,7 +186,7 @@ class BluetoothEdgeTests(unittest.TestCase):
 
 class BluetoothControlTests(unittest.TestCase):
     def setUp(self):
-        self.client = TestClient(server.app)
+        self.client = TestClient(server.app, base_url="http://testserver:8001")
         self.vehicle_id = "BT-CTRL-TEST"
         server.registry.vehicles.pop(self.vehicle_id, None)
         self.path = "/api/vehicles/{}/bluetooth/control".format(self.vehicle_id)
@@ -358,7 +358,7 @@ class BluetoothLocalSenderTests(unittest.TestCase):
         self.vehicle_id = "BT-LOCAL-TEST"
         server.registry.vehicles.pop(self.vehicle_id, None)
         server.registry.get(self.vehicle_id).bluetooth_control_mode = "local_sender"
-        self.client = TestClient(server.app, client=("127.0.0.1", 50000))
+        self.client = TestClient(server.app, base_url="http://testserver:8001", client=("127.0.0.1", 50000))
         self.base = "/api/vehicles/{}/bluetooth".format(self.vehicle_id)
         self.session = "a" * 32
 
@@ -410,7 +410,7 @@ class BluetoothLocalSenderTests(unittest.TestCase):
         self.assertEqual(server.registry.get(self.vehicle_id).bluetooth_control_state, "off")
 
     def test_local_control_rejects_non_loopback_clients(self):
-        remote = TestClient(server.app, client=("192.168.1.103", 50000))
+        remote = TestClient(server.app, base_url="http://testserver:8001", client=("192.168.1.103", 50000))
         try:
             response = remote.post(self.base + "/local/status", json={
                 "session": self.session, "state": "on", "revision": 0,

@@ -1,4 +1,4 @@
-from jetson_edge.body_protocol import (
+from jetson_edge.body.body_protocol import (
     build_serial_command,
     build_transmission_command,
     build_body_event_command,

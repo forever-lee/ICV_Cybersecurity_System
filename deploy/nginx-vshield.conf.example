@@ -1,0 +1,44 @@
+# Copy into /etc/nginx/conf.d/vshield.conf and replace the IP, user and path.
+# This file is loaded inside nginx's http block on Ubuntu/Debian.
+map $http_upgrade $vshield_connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name ECS_PUBLIC_IP;
+
+    ssl_certificate     /home/ubuntu/ICV_Cybersecurity_System/.tls/fullchain.pem;
+    ssl_certificate_key /home/ubuntu/ICV_Cybersecurity_System/.tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 70m;
+
+    # Browser playback and Jetson video ingestion share public 443.
+    location ~ ^/ws/(ingest-fmp4|ingest|live-fmp4|live|public/live-fmp4)/ {
+        # Older Jetson versions put the ingest token in the query string.
+        access_log off;
+        proxy_pass https://127.0.0.1:8002;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $vshield_connection_upgrade;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
+    # Web pages, APIs and /ws/metrics use the data listener.
+    location / {
+        proxy_pass https://127.0.0.1:8001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $vshield_connection_upgrade;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+}

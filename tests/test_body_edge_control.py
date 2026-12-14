@@ -1,7 +1,7 @@
 import threading
 from types import SimpleNamespace
 
-from jetson_edge.body_edge_agent import (
+from jetson_edge.body.body_edge_agent import (
     service_transmission_command,
     validate_transmission_ack,
 )

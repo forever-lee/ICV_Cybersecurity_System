@@ -7,7 +7,7 @@
 ## 一台电脑怎么试
 
 1. 板子经已上电交换机接电脑有线，有线 IP 仍为 **192.168.4.100/24**。电脑 WiFi 连 **S32K344_WIFI**，WiFi IP 为 **192.168.3.2/24**，没有其他设备占用这个地址。S32K 为 4.201。串口双向接好：ESP32 17 → C6；C7 → ESP32 16；共地。
-2. 关闭旧目录启动的后端、发送脚本、WiFi 接收程序和 `wifi_control_test.py`。只运行本目录的版本。板子在 S32DS 中须 Resume，保持运行。
+2. 关闭旧目录启动的后端、发送脚本、WiFi 接收程序和 `wifi_sender/wifi_control_test.py`。只运行本目录的版本。板子在 S32DS 中须 Resume，保持运行。
 3. 双击 **启动本地后端.bat**，浏览器打开 **http://127.0.0.1:8001/**，登录口令沿用本分支 `run_cloud.py` 中的 `DASHBOARD_ACCESS_TOKEN`（当前与热点密码相同）。此操作只在电脑启动服务，不会部署到公网。
 4. 双击 **启动本机WiFi接收.bat**。它绑定有线 4.100:6001，持续上传并轮询控制命令。显示 `[CONTROL] Cloud polling active` 后，后端页面的 WiFi 控制按钮应很快可用。
 5. 双击 **启动国标演示发送.bat**。等待它确认 WiFi 地址为 3.2，倒数后自动发送。页面应显示 SOC 和充电进度。
@@ -18,7 +18,7 @@
 
 ## 实验室换 Jetson 时
 
-电脑 A 只运行新版 `bms_wifi_sender.py`，WiFi 仍连 ESP32（3.2）。板子经交换机接 Jetson（有线 4.100）；Jetson 经另一条能联网的链路访问后端。
+电脑 A 只运行新版 `wifi_sender/bms_wifi_udp_sender.py`，WiFi 仍连 ESP32（3.2）。板子经交换机接 Jetson（有线 4.100）；Jetson 经另一条能联网的链路访问后端。
 
 将本版本的 `jetson_edge` 文件夹更新到 Jetson；新版 WiFi 接收程序另外需要同目录的 `wifi_control_agent.py` 和 `wifi_control_protocol.py`。这些文件都只使用 Python 标准库。旧的单独一个 WiFi_Module.py 文件不足以运行新控制功能。
 

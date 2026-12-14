@@ -1,4 +1,4 @@
-from tunnel_ports import tunnel_route_allowed
+from backend.common.common_tunnel_ports import tunnel_route_allowed
 
 
 def test_video_port_only_exposes_video_websockets():

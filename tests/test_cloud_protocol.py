@@ -2,14 +2,10 @@
 
 import pytest
 
-from cloud_protocol import (
-    encode_wifi_command,
-    parse_bluetooth_ack,
-    parse_bluetooth_message_ack,
-    parse_wifi_ack,
-)
-from jetson_edge.bluetooth_control_protocol import make_ack, make_message_ack
-from jetson_edge.wifi_control_protocol import encode_command, parse_ack
+from backend.bluetooth.bluetooth_protocol import parse_bluetooth_ack, parse_bluetooth_message_ack
+from backend.wifi.wifi_protocol import encode_wifi_command, parse_wifi_ack
+from jetson_edge.bluetooth.bluetooth_control_protocol import make_ack, make_message_ack
+from jetson_edge.wifi.wifi_control_protocol import encode_command, parse_ack
 
 
 def test_cloud_parses_jetson_bluetooth_acks():
