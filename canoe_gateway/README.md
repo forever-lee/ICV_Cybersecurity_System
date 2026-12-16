@@ -40,11 +40,10 @@
 
 ## 一次性配置 CANoe
 
-1. 直接打开本目录的 `canoe_attack.cfg`。数据库和 CAPL 源文件使用同目录的
-   `BodyAttack.dbc`、`BodyAttack.can`；配置中仍有旧电脑保存的
-   `BodyAttack.cbf` 绝对路径。换电脑后确认 CAPL 引用指向新目录，重新编译
-   `BodyAttack.can` 并保存配置，不要直接依赖复制来的旧 `.cbf`。
-2. 在新电脑上首次运行时，将 **CAN1** 映射到连接 K3 CAN1 的 Vector VN5640
+1. 直接打开本目录的 `canoe_attack.cfg`。该配置只引用同目录内的
+   `BodyAttack.dbc`、`BodyAttack.can` 和 `BodyAttack.cbf`，移动整个项目目录后
+   不需要修改文件路径。
+2. 在新电脑上首次运行时，将 **CAN1** 映射到连接 K3 CAN0 的 Vector VN5640
    实际通道，并把波特率设置为 **500 kbit/s**。只启用 CAN1；CAN2、LIN、
    FlexRay、Ethernet 和 Ath 通道均不启用。
 3. 在 Simulation Setup 中加入 `BodyAttack.can`。
@@ -55,17 +54,16 @@
 
 CAPL 平时保持静默。收到攻击序号后只发送一帧基线和一帧随机单字节篡改帧，随后结束本次请求。
 
-## 手动启动 CANoe 和代理
+## 网页启动 CANoe 代理
 
-先由操作人员打开本目录的 `canoe_attack.cfg`，编译 CAPL，并启动 Measurement。
-然后在同一台电脑上运行代理。代理只连接已打开、工程路径相同且正在测量的 CANoe；
-不会主动切换工程或启动 Measurement。网页按钮只向在线代理提交一次命令；
-代理不在线时网页会给出提示。关闭 CANoe 或停止 Measurement 后，代理退出。
+当 `run_cloud.py` 与 CANoe 运行在同一台电脑时，网页点击攻击按钮会按需启动
+`canoe_attack_agent.py`，由代理领取命令。手动关闭 CANoe 或停止 Measurement 后，
+代理退出，不会自行重开。若云端与 CANoe 分处两台电脑，在云端设置
+`CANOE_AGENT_AUTOSTART_ON_ATTACK=0`，并在连接 VN5640 的 CANoe 电脑上
+手动运行代理。
 
-`run_cloud.py` 中保留 `CANOE_ENABLED` 功能开关。同机或分机部署都需要手动运行
-代理，云端不会随网页点击自动启动代理。代理可直接运行 Python，也可运行
-`start_canoe_agent.cmd`。两种方式都使用 `canoe_attack_agent.py` 顶部的默认值；
-已设置的同名环境变量优先，`.cmd` 的第一个参数可覆盖云端地址。
+默认情况下，`run_cloud.py` 自动使用本目录的 `canoe_attack.cfg`，不再依赖固定
+盘符或旧电脑路径。如需使用其他配置，才设置环境变量 `CANOE_CONFIG_PATH`。
 
 ## 换电脑后的首次检查
 
@@ -82,29 +80,35 @@ CAPL 平时保持静默。收到攻击序号后只发送一帧基线和一帧随
 状态以及云端连通性。若代理在线但点击后没有两帧 `0x211 Tx`，检查 CAPL 编译结果、系统变量
 `VShield::AttackRequest/AttackState` 和代理日志。
 
+## 云端配置（run_cloud.py）
+
+云端与 CANoe 分机部署时，在云端电脑的 `run_cloud.py` 第 77–80 行核对以下两个开关。
+当前代码已提供默认值，无需重复赋值。
+
+| 变量 | 当前默认值 | 作用 |
+| --- | --- | --- |
+| `CANOE_ENABLED` | `"1"`（`True`） | 控制云端 CANoe 接口。关闭时，代理轮询、命令、回执和报文回传接口均返回 HTTP 503。 |
+| `CANOE_AGENT_AUTOSTART_ON_ATTACK` | `"0"`（`False`） | 控制云端服务是否尝试在本机启动代理。该开关只作用于运行云端服务的电脑，无法启动另一台电脑上的程序。 |
+
+两个开关都在云端服务启动时读取。同名环境变量优先于代码中的默认值。
+
 ## 手动启动代理的命令
 
-在安装 CANoe 的 Windows 电脑中，先在代理脚本顶部检查 `CLOUD_HTTP_URL`、
-`VEHICLE_ID`、`VEHICLE_INGEST_TOKEN` 和 `CANOE_CONFIG_PATH`。默认云端地址为
-ECS HTTPS 443，配置文件默认读取脚本同目录的 `canoe_attack.cfg`。云端更换令牌时，
-这里也要改成相同值。然后从项目根目录执行：
+在安装 CANoe 的 Windows 电脑上，从项目根目录打开 PowerShell。
+`canoe_attack_agent.py` 第 25 行的 `CLOUD_HTTP_URL` 指定云端地址，
+第 26 行的 `CONFIG_PATH` 指向脚本同目录下的 `canoe_attack.cfg`。
+云端使用脚本默认的车辆 ID 和令牌时，无需设置环境变量。
 
 ```powershell
-python -m pip install -r canoe_gateway\requirements.txt
-python canoe_gateway\canoe_attack_agent.py
-```
-
-也可进入 `canoe_gateway` 目录，使用 `.cmd` 一键运行：
-
-```powershell
-cd canoe_gateway
-.\start_canoe_agent.cmd
-# 仅本次覆盖云端地址时：.\start_canoe_agent.cmd "https://当前的ECS公网IP"
+cd .\canoe_gateway
+python -m pip install -r requirements.txt  # 首次安装依赖
+python canoe_attack_agent.py
 ```
 
 云端与 CANoe 同机时，可把脚本顶部地址改成 `http://127.0.0.1:8001`，
-或给 `.cmd` 传入该地址；分机部署时使用云端 HTTPS 443 地址。
+使用ecs服务器分机部署时使用云端 HTTPS 443 地址。
 
-CANoe 与 `run_cloud.py` 分别运行在两台电脑时，代理必须在接有 VN5640 的
-CANoe 电脑上启动。只有板端/Jetson 回传两帧 0x211 后，网页才会显示对比结果。
-手动启动的代理日志直接显示在当前窗口。
+CANoe 与 `run_cloud.py` 分别运行在两台电脑时，
+代理必须在接有 VN5640 的 CANoe 电脑上启动。只有板端/Jetson 回传两帧 0x211 后，
+网页才会显示对比结果。后台日志位于
+`logs/canoe_attack_agent.log`。
