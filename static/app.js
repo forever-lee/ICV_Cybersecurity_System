@@ -68,7 +68,7 @@
     [106.611781, 29.537489],
   ];
   const VIEW_NAMES = {
-    overview: "全局安全态势", telematics: "车联网域", bluetooth: "蓝牙域", adas: "智能驾驶域",
+    overview: "全局安全态势", telematics: "Wi-Fi域", bluetooth: "蓝牙域", adas: "智能驾驶域",
     chassis: "底盘域", powertrain: "动力域", body: "车身域", cockpit: "智能座舱域",
     attack: "攻击验证", defense: "检测防御", events: "安全事件",
     tools: "蓝牙测试工具", "tools-wifi": "WiFi测试工具", "tools-webscan": "Web扫描工具",
@@ -1516,6 +1516,7 @@
     state.latencyHistory = state.latencyHistory.slice(-40);
     state.rateHistory = state.rateHistory.slice(-40);
     updateFpsBars(fps);
+    setDomainPresence(metrics.domain_online_remaining_ms || {});
     updateDomains(metrics.domains || {});
     // Navigation has its own independently supervised uploader.  A vehicle can
     // have fresh GNSS data while every camera/video uplink is disabled, so map
@@ -2101,8 +2102,33 @@
     }).join("");
   }
 
+  const domainDeadlines = new Map();
+  const presenceLabels = document.querySelectorAll("[data-presence]");
+
+  function setDomainPresence(remaining) {
+    domainDeadlines.clear();
+    const now = performance.now();
+    for (const [key, milliseconds] of Object.entries(remaining)) {
+      if (milliseconds > 0) domainDeadlines.set(key, now + milliseconds);
+    }
+    renderDomainPresence();
+  }
+
+  function renderDomainPresence() {
+    const now = performance.now();
+    for (const [key, deadline] of domainDeadlines) {
+      if (now >= deadline) domainDeadlines.delete(key);
+    }
+    for (const label of presenceLabels) {
+      const online = domainDeadlines.has(label.dataset.presence);
+      label.textContent = online ? "在线" : "离线";
+      label.classList.toggle("online", online);
+      label.closest(".domain-node")?.classList.toggle("active", online);
+    }
+    $("activeDomainCount").textContent = domainDeadlines.size;
+  }
+
   function updateDomains(domains) {
-    let activeCount = 1;
     Object.keys(DOMAIN_CONFIG).forEach((key) => {
       const payload = domains[key] || {};
       const bodyStatus = key === "body" ? bodyStatusDataSource.ingest(payload) : null;
@@ -2114,9 +2140,6 @@
       const active = bodyStatus
         ? bodyStatus.connected
         : payload.status === "active" || payload.status === "online";
-      if (active) activeCount += 1;
-      document.querySelectorAll(`[data-domain-indicator="${key}"]`).forEach((element) => element.classList.toggle("online", active));
-      document.querySelectorAll(`[data-domain-label="${key}"]`).forEach((element) => { element.textContent = active ? "已接入" : "待接入"; });
       document.querySelectorAll(`[data-domain-state="${key}"]`).forEach((element) => {
         element.textContent = key === "body" ? active ? "设备已接入" : "设备未接入" : active ? "ONLINE" : "OFFLINE";
         element.classList.toggle("online", active);
@@ -2129,7 +2152,6 @@
         }
       }
     });
-    $("activeDomainCount").textContent = activeCount;
   }
 
   const { updateBluetooth, updateBluetoothControl, sendBluetoothControl, sendBluetoothMessage } =
@@ -2244,6 +2266,7 @@
   });
 
   $("vehicleSelect").addEventListener("change", (event) => {
+    setDomainPresence({});
     state.vehicleId = event.target.value; $("overlayVehicle").textContent = state.vehicleId;
     latencyStats.reset();
     state.liveRecoveryAt = 0;
@@ -2576,6 +2599,7 @@
     closeSockets();
   });
   setInterval(updateClock, 1000);
+  setInterval(renderDomainPresence, 1000);
   setInterval(() => {
     monitorLivePlayback();
     if (state.lastFrameAt && Date.now() - state.lastFrameAt > 4000) {

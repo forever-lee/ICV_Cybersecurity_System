@@ -31,13 +31,13 @@
           <button class="side-link active" data-view="overview"><i>态</i><span>全局安全态势</span></button>
 
           <p class="nav-section-title">车辆域控</p>
-          <button class="side-link" data-view="telematics"><i>联</i><span>车联网域</span><em class="nav-count">1</em></button>
-          <button class="side-link" data-view="bluetooth"><i>蓝</i><span>蓝牙域</span><em class="nav-count">1</em></button>
-          <button class="side-link" data-view="adas"><i>智</i><span>智能驾驶域</span><em class="nav-state online">在线</em></button>
-          <button class="side-link" data-view="chassis"><i>底</i><span>底盘域</span><em class="domain-dot" data-domain-indicator="chassis"></em></button>
-          <button class="side-link" data-view="powertrain"><i>动</i><span>动力域</span><em class="domain-dot" data-domain-indicator="powertrain"></em></button>
-          <button class="side-link" data-view="body"><i>身</i><span>车身域</span><em class="domain-dot" data-domain-indicator="body"></em></button>
-          <button class="side-link" data-view="cockpit"><i>舱</i><span>智能座舱域</span><em class="domain-dot" data-domain-indicator="cockpit"></em></button>
+          <button class="side-link" data-view="adas"><i>智</i><span>智能驾驶域</span><em class="nav-state" data-presence="adas">离线</em></button>
+          <button class="side-link" data-view="telematics"><i>网</i><span>Wi-Fi域</span><em class="nav-state" data-presence="telematics">离线</em></button>
+          <button class="side-link" data-view="bluetooth"><i>蓝</i><span>蓝牙域</span><em class="nav-state" data-presence="bluetooth">离线</em></button>
+          <button class="side-link" data-view="body"><i>身</i><span>车身域</span><em class="nav-state" data-presence="body">离线</em></button>
+          <button class="side-link" data-view="cockpit"><i>舱</i><span>智能座舱域</span><em class="nav-state" data-presence="cockpit">离线</em></button>
+          <button class="side-link" data-view="chassis"><i>底</i><span>底盘域</span><em class="nav-state" data-presence="chassis">离线</em></button>
+          <button class="side-link" data-view="powertrain"><i>动</i><span>动力域</span><em class="nav-state" data-presence="powertrain">离线</em></button>
 
           <p class="nav-section-title">攻防中心</p>
           <button class="side-link" data-view="attack"><i class="attack-icon">攻</i><span>攻击验证</span><em class="nav-state plan">规划</em></button>
@@ -75,7 +75,7 @@
 
             <div class="kpi-grid">
               <article class="kpi-card primary"><div class="kpi-icon">盾</div><div><span>综合安全评分</span><strong id="securityScore">86<small>/ 100</small></strong><p>资产基线状态良好</p></div><em>↑ 2.4%</em></article>
-              <article class="kpi-card"><div class="kpi-icon cyan">资</div><div><span>域控资产</span><strong>7<small>个</small></strong><p><b id="activeDomainCount">2</b> 个数据源已接入</p></div><em class="neutral">资产盘点</em></article>
+              <article class="kpi-card"><div class="kpi-icon cyan">资</div><div><span>域控资产</span><strong>7<small>个</small></strong><p><b id="activeDomainCount">0</b> 个域在线</p></div><em class="neutral">资产盘点</em></article>
               <article class="kpi-card"><div class="kpi-icon amber">面</div><div><span>待验证攻击面</span><strong>12<small>项</small></strong><p>覆盖无线、诊断与车载网络</p></div><em class="warning">待测试</em></article>
               <article class="kpi-card"><div class="kpi-icon purple">事</div><div><span>今日安全事件</span><strong>0<small>起</small></strong><p>当前未发现高危告警</p></div><em class="success">安全</em></article>
             </div>
@@ -85,12 +85,13 @@
                 <div class="panel-title"><div><p class="eyebrow">VEHICLE E/E ARCHITECTURE</p><h2>车辆域控安全拓扑</h2></div><span class="tag live">实时映射</span></div>
                 <div class="topology-map">
                   <div class="topology-lines"></div>
-                  <button class="domain-node node-adas active" data-open-view="adas"><i>智</i><span><b>智能驾驶域</b><small>视频流已接入</small></span><em>ONLINE</em></button>
-                  <button class="domain-node node-telematics active" data-open-view="telematics"><i>联</i><span><b>车联网域（WiFi）</b><small>充电桩报文链路</small></span><em>1 LINK</em></button>
-                  <button class="domain-node node-chassis" data-open-view="chassis"><i>底</i><span><b>底盘域</b><small>CAN / 制动 / 转向</small></span><em data-domain-label="chassis">待接入</em></button>
-                  <button class="domain-node node-power" data-open-view="powertrain"><i>动</i><span><b>动力域</b><small>VCU / BMS / 电驱</small></span><em data-domain-label="powertrain">待接入</em></button>
-                  <button class="domain-node node-body" data-open-view="body"><i>身</i><span><b>车身域</b><small>BCM / PEPS / TPMS</small></span><em data-domain-label="body">待接入</em></button>
-                  <button class="domain-node node-cockpit" data-open-view="cockpit"><i>舱</i><span><b>智能座舱域</b><small>IVI / 蓝牙 / 应用</small></span><em data-domain-label="cockpit">待接入</em></button>
+                  <button class="domain-node node-adas" data-open-view="adas"><i>智</i><span><b>智能驾驶域</b><small>摄像头视频上报</small></span><em data-presence="adas">离线</em></button>
+                  <button class="domain-node node-telematics" data-open-view="telematics"><i>网</i><span><b>Wi-Fi域</b><small>充电桩报文链路</small></span><em data-presence="telematics">离线</em></button>
+                  <button class="domain-node node-bluetooth" data-open-view="bluetooth"><i>蓝</i><span><b>蓝牙域</b><small>蓝牙报文链路</small></span><em data-presence="bluetooth">离线</em></button>
+                  <button class="domain-node node-body" data-open-view="body"><i>身</i><span><b>车身域</b><small>BCM / PEPS / TPMS</small></span><em data-presence="body">离线</em></button>
+                  <button class="domain-node node-cockpit" data-open-view="cockpit"><i>舱</i><span><b>智能座舱域</b><small>IVI / 座舱应用</small></span><em data-presence="cockpit">离线</em></button>
+                  <button class="domain-node node-chassis" data-open-view="chassis"><i>底</i><span><b>底盘域</b><small>CAN / 制动 / 转向</small></span><em data-presence="chassis">离线</em></button>
+                  <button class="domain-node node-powertrain" data-open-view="powertrain"><i>动</i><span><b>动力域</b><small>VCU / BMS / 电驱</small></span><em data-presence="powertrain">离线</em></button>
                   <div class="vehicle-core"><span class="car-roof"></span><div class="car-body"><i></i><i></i><b>中央网关</b><small>SECURITY GATEWAY</small></div></div>
                 </div>
               </article>
@@ -126,7 +127,7 @@
           </section>
 
           <section class="content-view charge-page" data-view-panel="telematics">
-            <div class="page-heading"><div><p class="eyebrow">WIFI CHARGING SIMULATION</p><h1>模拟充电协议</h1></div><div class="domain-summary"><span class="status-chip active">WiFi 链路</span><span class="status-chip" id="chargeHeaderState">等待充电报文</span></div></div>
+            <div class="page-heading"><div><p class="eyebrow">WIFI CHARGING SIMULATION</p><h1>Wi-Fi域</h1><p>模拟充电协议</p></div><div class="domain-summary"><span class="status-chip active">WiFi 链路</span><span class="status-chip" id="chargeHeaderState">等待充电报文</span></div></div>
             <div class="charge-stat-grid">
               <article><span>当前 SOC</span><strong id="chargeSocStat">--<small>%</small></strong><small>来自最新 WiFi 报文</small></article>
               <article><span>充电状态</span><strong id="chargeStateStat">等待启动</strong><small>CHARGING / FULL</small></article>

@@ -157,6 +157,7 @@ class VehicleState:
             "transport": "WebSocket / JPEG",
             "schema_version": 1,
         }
+        self.domain_last_upload = {}
         self.domains = {
             "video": {"status": "active"},
             "chassis": {"status": "reserved"},
@@ -247,7 +248,17 @@ class VehicleState:
     def online(self):
         return (self.connected or self.fmp4_connected) and (time.monotonic() - self.last_seen_monotonic) < OFFLINE_AFTER_SECONDS
 
+    def note_domain_payload(self, domain, payload):
+        if domain in {"chassis", "powertrain", "cockpit", "body"} and not payload.get("test"):
+            if payload.keys() - {"status", "updated_at_ms", "timestamp", "captured_at_ms", "test"}:
+                self.domain_last_upload[domain] = time.monotonic()
+
     def snapshot(self, include_navigation_history=False):
+        now = time.monotonic()
+        presence = {
+            domain: max(0, int(30000 - (now - received) * 1000))
+            for domain, received in self.domain_last_upload.items()
+        }
         data = dict(self.metrics)
         domains = dict(self.domains)
         domains["body"] = self.body_snapshot()
@@ -261,6 +272,7 @@ class VehicleState:
                 "cloud_dropped_frames": self.cloud_dropped_frames,
                 "invalid_frames": self.invalid_frames,
                 "domains": domains,
+                "domain_online_remaining_ms": presence,
                 "bluetooth": self.bluetooth_snapshot(),
                 "wifi": self.wifi_snapshot(),
                 "navigation": self.navigation_snapshot(),
@@ -621,6 +633,7 @@ class Registry:
         key = (vehicle_id, camera_id)
         if key not in self.camera_streams:
             self.camera_streams[key] = VehicleState(vehicle_id)
+            self.camera_streams[key].domain_last_upload = self.get(vehicle_id).domain_last_upload
         return self.camera_streams[key]
 
     def get(self, vehicle_id):
@@ -1035,6 +1048,8 @@ def record_body_update(state, payload, is_test=False):
             detect_canoe_body_tamper(state, frame, body, received_at_ms)
         state.body_frame_history.appendleft(frame)
         created_frames.append(frame)
+    if not is_test and not payload.get("test") and (reported_fields or raw_supplied):
+        state.domain_last_upload["body"] = time.monotonic()
     return state.body_snapshot(), created_frames
 
 
@@ -1578,7 +1593,10 @@ async def body_edge_monitor_ingest(vehicle_id: str, request: Request):
                 raise ValueError("invalid CAN data")
             if not isinstance(frame.get("received_at_ms"), (int, float)):
                 raise ValueError("invalid receive timestamp")
-        return edge_monitor_for(vehicle_id).ingest(frames)
+        result = edge_monitor_for(vehicle_id).ingest(frames)
+        if frames:
+            registry.get(vehicle_id).domain_last_upload["body"] = time.monotonic()
+        return result
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -1668,6 +1686,7 @@ async def update_domain(vehicle_id: str, domain: str, request: Request):
             "accepted": True, "vehicle_id": state.vehicle_id, "domain": domain,
             "body": body, "frames": frames,
         }
+    state.note_domain_payload(domain, payload)
     state.domains[domain] = dict(payload, updated_at_ms=now_ms(), status=payload.get("status", "active"))
     return {"accepted": True, "vehicle_id": state.vehicle_id, "domain": domain}
 
@@ -1921,6 +1940,8 @@ def record_bluetooth_packet(state, payload, is_test=False):
     else:
         state.bluetooth_latest = record
         state.bluetooth_history.appendleft(record)
+    if not is_synthetic:
+        state.domain_last_upload["bluetooth"] = time.monotonic()
     state.bluetooth_traffic_history.appendleft(record)
     return record
 
@@ -2211,7 +2232,10 @@ async def acknowledge_bluetooth_control(vehicle_id: str, request: Request):
 
 
 def record_wifi_packet(state, payload, is_test=False):
-    return record_wifi_sample(state, payload, now_ms, MAX_WIFI_TEXT_BYTES, is_test=is_test)
+    record = record_wifi_sample(state, payload, now_ms, MAX_WIFI_TEXT_BYTES, is_test=is_test)
+    if not record["test"]:
+        state.domain_last_upload["telematics"] = time.monotonic()
+    return record
 
 
 @app.websocket("/ws/ingest-fmp4/{vehicle_id}")
@@ -2313,6 +2337,7 @@ async def handle_fmp4(state, packet):
     state.sequence = sequence
     state.fmp4_fragments.append((sequence, bytes(packet)))
     state.last_seen_monotonic = time.monotonic()
+    state.domain_last_upload["adas"] = state.last_seen_monotonic
     state.last_seen_ms = now_ms()
     state.received_frames += frames_per_segment
     state.metrics.update({
@@ -2449,6 +2474,7 @@ async def handle_frame(state, packet):
     state.frame_buffer.append((sequence, state.frame))
     state.received_frames += 1
     state.last_seen_monotonic = time.monotonic()
+    state.domain_last_upload["adas"] = state.last_seen_monotonic
     state.frame_arrivals.append(state.last_seen_monotonic)
     while state.frame_arrivals and state.last_seen_monotonic - state.frame_arrivals[0] > 2.0:
         state.frame_arrivals.popleft()
@@ -2505,6 +2531,7 @@ def handle_telemetry(state, text):
         for name, values in domains.items():
             if isinstance(values, dict):
                 state.domains[str(name)[:32]] = values
+                state.note_domain_payload(name, values)
     sample = {
         "time_ms": now_ms(),
         "fps": state.metrics.get("fps", 0),
