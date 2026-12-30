@@ -217,12 +217,8 @@ def check_expected_body_address():
 
 def device_ping_targets():
     """Return the vehicle-side devices checked before component startup."""
-    camera_urls = (
-        os.getenv("CAMERA_1_RTSP_URL", "rtsp://192.168.4.88:8554/main"),
-        os.getenv("CAMERA_2_RTSP_URL", "rtsp://192.168.4.86:8554/main"),
-    )
     targets = []
-    for index, camera_url in enumerate(camera_urls, start=1):
+    for index, (_, _, camera_url) in enumerate(configured_cameras(), start=1):
         host = urlsplit(camera_url).hostname
         if host:
             targets.append(("摄像头{}".format(index), host))
@@ -277,18 +273,12 @@ def check_device_connectivity():
 
 def configured_cameras():
     """Return the camera components configured for this edge deployment."""
-    return [
-        (
-            "camera-001",
-            "camera-001",
-            os.getenv("CAMERA_1_RTSP_URL", "rtsp://192.168.4.88:8554/main"),
-        ),
-        (
-            "camera-002",
-            "camera-002",
-            os.getenv("CAMERA_2_RTSP_URL", "rtsp://192.168.4.86:8554/main"),
-        ),
-    ]
+    cameras = []
+    for index, host in enumerate(("192.168.4.88", "192.168.4.86", "192.168.4.87", "192.168.4.89"), start=1):
+        camera_id = "camera-{:03d}".format(index)
+        url = os.getenv("CAMERA_{}_RTSP_URL".format(index), "rtsp://{}:8554/main".format(host))
+        cameras.append((camera_id, camera_id, url))
+    return cameras
 
 
 def rtsp_endpoint_reachable(rtsp_url, timeout=1.0):
@@ -375,7 +365,7 @@ def discover_reachable_camera_indexes(cameras=None):
 
 
 def resolve_edge_vehicle_id(reachable_camera_indexes, cameras=None):
-    """Use the same vehicle identity for both cameras and all domains."""
+    """Use the same vehicle identity for all cameras and all domains."""
     vehicle_id = os.getenv("EDGE_VEHICLE_ID", "VHC-001").strip() or "VHC-001"
     print("[EDGE IDENTITY] vehicle_id={} reachable_cameras={}".format(
         vehicle_id, len(reachable_camera_indexes)

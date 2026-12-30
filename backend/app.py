@@ -651,7 +651,7 @@ def normalize_vehicle_id(value):
 
 
 def normalize_camera_id(value):
-    if value not in {"camera-001", "camera-002"}:
+    if value not in {"camera-001", "camera-002", "camera-003", "camera-004"}:
         raise HTTPException(status_code=400, detail="invalid camera id")
     return value
 

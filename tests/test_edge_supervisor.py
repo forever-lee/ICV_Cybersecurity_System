@@ -236,9 +236,8 @@ def test_camera_discovery_selects_only_reachable_camera(monkeypatch, capsys):
 
     assert reachable == {2}
     assert calls == [
-        ("rtsp://192.168.4.88:8554/main", 0.25),
-        ("rtsp://192.168.4.86:8554/main", 0.25),
-        ("rtsp://192.168.4.88:8554/main", 0.25),
+        ("rtsp://192.168.4.{}:8554/main".format(host), 0.25)
+        for host in (88, 86, 87, 89, 88, 87, 89)
     ]
     output = capsys.readouterr().out
     assert "[CAMERA PROBE FAIL]" in output
@@ -331,6 +330,8 @@ def test_device_connectivity_checks_camera_body_wifi_and_bluetooth(monkeypatch, 
     assert [command[-1] for command in commands] == [
         "192.168.4.88",
         "192.168.4.86",
+        "192.168.4.87",
+        "192.168.4.89",
         "192.168.4.31",
         "192.168.4.201",
         "192.168.4.20",
@@ -340,16 +341,16 @@ def test_device_connectivity_checks_camera_body_wifi_and_bluetooth(monkeypatch, 
     output = capsys.readouterr().out
     assert "[PING OK]" in output
     assert "[PING FAIL]" in output
-    assert "可达 4/5" in output
+    assert "可达 6/7" in output
 
 
-def test_both_cameras_start_for_one_vehicle(monkeypatch):
+def test_four_cameras_start_for_one_vehicle(monkeypatch):
     for name in ("BODY_ENABLED", "GPS_ENABLED", "WIFI_ENABLED",
                  "BLUETOOTH_ENABLED", "NAVIGATION_IP_FALLBACK_ENABLED"):
         monkeypatch.setenv(name, "0")
     monkeypatch.setenv("CAMERA_1_ENABLED", "1")
     monkeypatch.setenv("CAMERA_2_ENABLED", "1")
-    components = start_edge.build_components(reachable_camera_indexes={1, 2})
-    assert [component.name for component in components] == ["camera-001", "camera-002"]
+    components = start_edge.build_components(reachable_camera_indexes={1, 2, 3, 4})
+    assert [component.name for component in components] == ["camera-001", "camera-002", "camera-003", "camera-004"]
     assert {component.environment["VEHICLE_ID"] for component in components} == {"VHC-001"}
-    assert [component.environment["CAMERA_ID"] for component in components] == ["camera-001", "camera-002"]
+    assert [component.environment["CAMERA_ID"] for component in components] == ["camera-001", "camera-002", "camera-003", "camera-004"]

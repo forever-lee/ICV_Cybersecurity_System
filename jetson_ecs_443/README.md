@@ -16,7 +16,7 @@ BLE 使用同级的 `ble_sender/ble_s32_sender.py`，可通过 `BLE_SENDER_PYTHO
 
 该目录是从 Jetson Orin NX Super 实际运行环境整理出的最小可运行包，只包含：
 
-- 两路 H.265 摄像头采流与云端上传；
+- 四路 H.265 摄像头采流与云端上传；
 - Jetson UART GNSS 定位与车速采集；
 - WiFi 充电遥测转发；
 - S32K344 蓝牙域 UDP 遥测转发；
@@ -26,7 +26,7 @@ BLE 使用同级的 `ble_sender/ble_s32_sender.py`，可通过 `BLE_SENDER_PYTHO
 
 ## 文件
 
-- `start_edge.py`：唯一推荐入口，同时监管车身域、蓝牙域、WiFi、GPS、camera-001 和 camera-002。
+- `start_edge.py`：唯一推荐入口，同时监管车身域、蓝牙域、WiFi、GPS、camera-001 至 camera-004。
 - `body/body_edge_agent.py`：接收 S32K344 UDP/串口数据、对时、控制和云端上传。
 - `body/body_protocol.py`：车身域二进制协议编解码。
 - `wifi/WiFi_Module.py`：WiFi 充电遥测接收和云端转发。
@@ -52,10 +52,12 @@ BLE 使用同级的 `ble_sender/ble_s32_sender.py`，可通过 `BLE_SENDER_PYTHO
 | 蓝牙板 | `192.168.4.20` | 向 Jetson UDP 5000 转发报文 |
 | 摄像头 1 / camera-001 | `192.168.4.88` | `rtsp://192.168.4.88:8554/main` |
 | 摄像头 2 / camera-002 | `192.168.4.86` | `rtsp://192.168.4.86:8554/main` |
+| 摄像头 3 / camera-003 | `192.168.4.87` | `rtsp://192.168.4.87:8554/main` |
+| 摄像头 4 / camera-004 | `192.168.4.89` | `rtsp://192.168.4.89:8554/main` |
 
-GPS 默认使用 `/dev/ttyTHS1`，波特率 `38400`。两路摄像头共享同一块 Jetson 的 GPS 数据。
+GPS 默认使用 `/dev/ttyTHS1`，波特率 `38400`。四路摄像头共享同一块 Jetson 的 GPS 数据。
 
-Jetson 的有线网口地址为 `192.168.4.100/24`，网卡名由代码按地址自动识别；当前机器显示为 `enP1p1s0`。`start_edge.py` 启动时会先 Ping 上表中的两路摄像头、车身板、WiFi 板和蓝牙板，并逐项打印 `[PING OK]` 或 `[PING FAIL]`。设备暂时不可达不会阻止其他组件启动。如需指定网卡，可设置 `BODY_NETWORK_INTERFACE`。
+Jetson 的有线网口地址为 `192.168.4.100/24`，网卡名由代码按地址自动识别；当前机器显示为 `enP1p1s0`。`start_edge.py` 启动时会先 Ping 上表中的四路摄像头、车身板、WiFi 板和蓝牙板，并逐项打印 `[PING OK]` 或 `[PING FAIL]`。设备暂时不可达不会阻止其他组件启动。如需指定网卡，可设置 `BODY_NETWORK_INTERFACE`。
 
 当前 Jetson 的三张业务网卡分工：
 
@@ -80,7 +82,7 @@ python3 -m pip install --user -r requirements_jetson.txt
 python3 start_edge.py
 ```
 
-Jetson 只需手动运行上述 `start_edge.py`。它会自动以子进程启动并监管 `wifi/WiFi_Module.py`、`bluetooth/bluetooth_edge_agent.py`、`body/body_edge_agent.py`、`navigation/navigation_gps.py`、`navigation/navigation_uploader.py` 和两路摄像头上传进程；不要再分别启动这些脚本。导航上传独立于摄像头上传器，因此设置 `EDGE_VEHICLE_ID` 后，即使所有摄像头均禁用或不可达，GPS 位置仍会上传云端。
+Jetson 只需手动运行上述 `start_edge.py`。它会自动以子进程启动并监管 `wifi/WiFi_Module.py`、`bluetooth/bluetooth_edge_agent.py`、`body/body_edge_agent.py`、`navigation/navigation_gps.py`、`navigation/navigation_uploader.py` 和四路摄像头上传进程；不要再分别启动这些脚本。导航上传独立于摄像头上传器，因此设置 `EDGE_VEHICLE_ID` 后，即使所有摄像头均禁用或不可达，GPS 位置仍会上传云端。
 
 串口 GNSS 暂时不可用时，可显式启用公网 IP 粗略定位。该功能默认关闭；启用后，NMEA 数据超过 15 秒未更新才会使用 IP 定位，默认每 10 分钟刷新一次 GeoIP、每 5 秒向云端续传一次粗略位置，NMEA 恢复后自动切回：
 
@@ -122,7 +124,7 @@ CLOUD_NETWORK_MODE = "lan"
 CLOUD_LAN_IP = "192.168.1.10"  # 示例；改成笔记本的实际局域网 IPv4
 ```
 
-两台设备写入相同的 IP 后，仍直接运行 `python run_cloud.py` 和 `python3 start_edge.py`。数据上传使用 `http://<笔记本局域网IPv4>:8001`，两路视频上传使用 `ws://<笔记本局域网IPv4>:8002`。`CLOUD_LAN_IP` 不设默认值，IP 变化后须在两台设备上同步修改。将 `CLOUD_NETWORK_MODE` 设为 `"public"` 时继续使用两条 cpolar 隧道：Jetson 连接原有的 HTTPS/WSS 域名（公网 URL 不附加端口），由 cpolar 分别转发到本机 `127.0.0.1:8001` 和 `127.0.0.1:8002`。以后 cpolar 域名或 Token 变化时，修改 `start_edge.py` 顶部的 `DEFAULT_CLOUD_HTTP_URL`、`DEFAULT_CLOUD_WS_URL` 和 `DEFAULT_VEHICLE_INGEST_TOKEN`。
+两台设备写入相同的 IP 后，仍直接运行 `python run_cloud.py` 和 `python3 start_edge.py`。数据上传使用 `http://<笔记本局域网IPv4>:8001`，四路视频上传使用 `ws://<笔记本局域网IPv4>:8002`。`CLOUD_LAN_IP` 不设默认值，IP 变化后须在两台设备上同步修改。将 `CLOUD_NETWORK_MODE` 设为 `"public"` 时继续使用两条 cpolar 隧道：Jetson 连接原有的 HTTPS/WSS 域名（公网 URL 不附加端口），由 cpolar 分别转发到本机 `127.0.0.1:8001` 和 `127.0.0.1:8002`。以后 cpolar 域名或 Token 变化时，修改 `start_edge.py` 顶部的 `DEFAULT_CLOUD_HTTP_URL`、`DEFAULT_CLOUD_WS_URL` 和 `DEFAULT_VEHICLE_INGEST_TOKEN`。
 
 阿里云 ECS 模式在 ECS 的 `run_cloud.py` 和 Jetson 的 `start_edge.py` 中都设置 `CLOUD_NETWORK_MODE = "ecs"`、`CLOUD_ECS_PUBLIC_IP = "<实例公网IPv4>"`。浏览器和 Jetson 均通过 Nginx 的公网 443 访问：数据上传为 `https://<实例公网IPv4>`，视频上传为 `wss://<实例公网IPv4>`；云端内部的 8001、8002 仅监听本机。ECS 后端必须配置该 IP 的可信 TLS 证书。云端与 Jetson 都不设置 `VEHICLE_INGEST_TOKEN` 时沿用相同的源码默认值；如需更换，在两端和远端 CANoe 代理设置同一个新值。ECS 实例重启后先核对公网 IP；如有变化，更新两处变量和证书并重启进程。
 
@@ -130,6 +132,8 @@ CLOUD_LAN_IP = "192.168.1.10"  # 示例；改成笔记本的实际局域网 IPv4
 
 - `CAMERA_1_RTSP_URL` 默认指向 `rtsp://192.168.4.88:8554/main`；
 - `CAMERA_2_RTSP_URL` 默认指向 `rtsp://192.168.4.86:8554/main`；
+- `CAMERA_3_RTSP_URL` 默认指向 `rtsp://192.168.4.87:8554/main`；
+- `CAMERA_4_RTSP_URL` 默认指向 `rtsp://192.168.4.89:8554/main`；
 - `BODY_BOARD_HOST` 默认为 `192.168.4.31`；
 - 启动/停止发送采用 K3 真实确认闭环：默认每 `2` 秒重发一次、最多 `3` 次、`10` 秒超时。可用 `BODY_CONTROL_RETRY_INTERVAL`、`BODY_CONTROL_MAX_ATTEMPTS`、`BODY_CONTROL_TIMEOUT` 覆盖；
 - `WIFI_DEVICE_HOST` 默认为 `192.168.4.201`；
@@ -200,20 +204,22 @@ Jetson 蓝牙代理会独立使用云端 `/healthz` 测量两机时钟偏差，�
 统一边缘进程；S32K344 也须烧录支持 `BTSYNC` 转发的新固件。
 
 设置 `BODY_ENABLED=0`、`BLUETOOTH_ENABLED=0`、`WIFI_ENABLED=0`、`GPS_ENABLED=0`、
-`CAMERA_1_ENABLED=0` 或 `CAMERA_2_ENABLED=0` 可单独关闭组件。
+`CAMERA_<编号>_ENABLED=0`（编号 1 至 4） 可单独关闭组件。
 
-## 单车双摄像头
+## 单车四摄像头
 
-`start_edge.py` 默认使用一辆车 `VHC-001` 和两路摄像头：
+`start_edge.py` 默认使用一辆车 `VHC-001` 和四路摄像头：
 
 - `camera-001`：`rtsp://192.168.4.88:8554/main`；
 - `camera-002`：`rtsp://192.168.4.86:8554/main`。
+- `camera-003`：`rtsp://192.168.4.87:8554/main`。
+- `camera-004`：`rtsp://192.168.4.89:8554/main`。
 
 启动时最多探测 5 次 RTSP TCP 端口，只为可达摄像头启动上传进程。
-两路视频按摄像头编号分别保存在云端，网页视频区域可选择观看。
+四路视频按摄像头编号分别保存在云端，网页智能驾驶域可同时观看四路画面。
 车身、WiFi、蓝牙和导航均使用同一个车辆编号；摄像头不可达不影响这些组件。
-可用 `CAMERA_1_RTSP_URL` 和 `CAMERA_2_RTSP_URL` 覆盖 RTSP 地址，
-用 `CAMERA_1_ENABLED=0` 或 `CAMERA_2_ENABLED=0` 关闭单路摄像头。
+可用 `CAMERA_<编号>_RTSP_URL`（编号 1 至 4） 覆盖 RTSP 地址，
+用 `CAMERA_<编号>_ENABLED=0`（编号 1 至 4） 关闭单路摄像头。
 
 
 ## 已排除的旧文件

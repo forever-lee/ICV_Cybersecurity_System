@@ -1,15 +1,17 @@
-(() => {
+[2, 3, 4].forEach((index) => {
   "use strict";
-  const $ = (id) => document.getElementById(id);
-  const video = $("camera2Video");
+  const prefix = `camera${index}`;
+  const $ = (suffix) => document.getElementById(prefix + suffix);
+  const vehicleSelect = document.getElementById("vehicleSelect");
+  const video = $("Video");
   const MediaSourceType = window.ManagedMediaSource || window.MediaSource;
   if (window.ManagedMediaSource && MediaSourceType === window.ManagedMediaSource) video.disableRemotePlayback = true;
-  const canvas = $("camera2Canvas");
-  const stage = $("camera2Stage");
-  const status = $("camera2Status");
-  const cameraId = "camera-002";
+  const canvas = $("Canvas");
+  const stage = $("Stage");
+  const status = $("Status");
+  const cameraId = `camera-00${index}`;
   const policy = window.VShieldVideoPlaybackPolicy;
-  const latencyStats = window.VShieldLatencyStats.create(["camera2LatencyAvg", "camera2LatencyMin", "camera2LatencyMax"]);
+  const latencyStats = window.VShieldLatencyStats.create([prefix + "LatencyAvg", prefix + "LatencyMin", prefix + "LatencyMax"]);
   let socket = null;
   let metricsSocket = null;
   let metricsTimer = null;
@@ -39,7 +41,7 @@
 
   function showStatus(message) {
     status.textContent = message;
-    $("camera2Placeholder").classList.remove("hidden");
+    $("Placeholder").classList.remove("hidden");
     stage.classList.remove("has-video");
   }
 
@@ -216,7 +218,7 @@
           appendNext();
         });
         appendNext();
-      } catch (_) { showStatus("浏览器不支持第二路视频编码"); closeSocket(); }
+      } catch (_) { showStatus("浏览器不支持此路视频编码"); closeSocket(); }
     }, { once: true });
   }
 
@@ -231,15 +233,15 @@
     const payload = data.slice(17);
     if (kind === 0) {
       const mime = mimeFromInit(payload);
-      if (!mime) { showStatus("浏览器不支持第二路 H.265/HEVC 视频"); closeSocket(); return; }
+      if (!mime) { showStatus("浏览器不支持此路 H.265/HEVC 视频"); closeSocket(); return; }
       openSource(mime);
-      $("camera2Profile").textContent = mime.includes("hvc1") || mime.includes("hev1") ? "H.265 / fMP4" : "H.264 / fMP4";
+      $("Profile").textContent = mime.includes("hvc1") || mime.includes("hev1") ? "H.265 / fMP4" : "H.264 / fMP4";
     } else if (!source) return;
     if (kind === 1) {
       lastSegmentAt = Date.now();
       newestMediaCreatedAt = Math.max(newestMediaCreatedAt, createdAt);
-      $("camera2Sequence").textContent = `SEG ${sequence.toLocaleString()}`;
-      $("camera2Timestamp").textContent = new Date(createdAt).toLocaleTimeString("zh-CN", { hour12: false });
+      $("Sequence").textContent = `SEG ${sequence.toLocaleString()}`;
+      $("Timestamp").textContent = new Date(createdAt).toLocaleTimeString("zh-CN", { hour12: false });
     }
     queue.push({ kind, payload, createdAt, sequence });
     const pending = [appending, ...queue].filter((item) => item?.kind === 1);
@@ -261,13 +263,13 @@
     newestMediaCreatedAt = 0;
     lagStartedAt = 0;
     connectedAt = Date.now();
-    $("camera2Profile").textContent = "等待视频参数";
-    $("camera2Sequence").textContent = "SEG —";
-    $("camera2Timestamp").textContent = "--:--:--.---";
-    showStatus("正在连接 camera-002");
-    if (!MediaSourceType) { showStatus("当前 iPhone 浏览器不支持第二路实时视频"); return; }
-    const vehicleId = $("vehicleSelect").value || "VHC-001";
-    $("camera2Vehicle").textContent = vehicleId;
+    $("Profile").textContent = "等待视频参数";
+    $("Sequence").textContent = "SEG —";
+    $("Timestamp").textContent = "--:--:--.---";
+    showStatus(`正在连接 ${cameraId}`);
+    if (!MediaSourceType) { showStatus("当前 iPhone 浏览器不支持此路实时视频"); return; }
+    const vehicleId = vehicleSelect.value || "VHC-001";
+    $("Vehicle").textContent = vehicleId;
     try {
       const response = await fetch(`/api/video-ticket?vehicle_id=${encodeURIComponent(vehicleId)}&camera_id=${cameraId}`);
       if (!response.ok) throw new Error("video ticket request failed");
@@ -307,20 +309,20 @@
       + Number(metrics.queue_dropped_frames || 0)
       + Number(metrics.stale_dropped_frames || 0);
     const health = online ? Math.max(0, Math.round(100 - dropped / Math.max(1, Number(metrics.received_frames || 0) + dropped) * 100 - Math.min(latency / 50, 8))) : 0;
-    $("camera2LatencyValue").textContent = playbackFresh ? Math.round(latency) : "—";
-    $("camera2LatencyState").textContent = online
+    $("LatencyValue").textContent = playbackFresh ? Math.round(latency) : "—";
+    $("LatencyState").textContent = online
       ? (playbackFresh ? "连续播放监测中" : "等待播放画面") : "等待车端";
-    $("camera2FpsValue").textContent = fps ? fps.toFixed(1) : "—";
-    $("camera2BitrateValue").textContent = kbps ? (kbps / 1000).toFixed(2) : "—";
-    $("camera2QualityLabel").textContent = `${metrics.codec || "H.265"} ${metrics.bitrate_kbps || "—"} Kbps`;
-    $("camera2FrameSizeLabel").textContent = metrics.segment_bytes ? `${(metrics.segment_bytes / 1024).toFixed(0)} KB/片段` : "— KB/片段";
-    $("camera2DropValue").textContent = dropped.toLocaleString();
-    $("camera2ViewerValue").textContent = metrics.viewer_count || 0;
-    $("camera2ViewerCount").textContent = `观看端 ${metrics.viewer_count || 0}`;
-    $("camera2ReconnectValue").textContent = Number(metrics.agent_reconnects || 0) + Number(metrics.capture_reconnects || 0);
-    $("camera2HealthValue").textContent = online ? `${health}%` : "离线";
-    $("camera2HealthBar").style.width = `${health}%`;
-    if (video.videoWidth) $("camera2Profile").textContent = `${video.videoWidth} × ${video.videoHeight} · ${metrics.codec || "H.265"} · ${fps || "—"} FPS · ${policy.TARGET_BUFFER_SECONDS}s 缓冲`;
+    $("FpsValue").textContent = fps ? fps.toFixed(1) : "—";
+    $("BitrateValue").textContent = kbps ? (kbps / 1000).toFixed(2) : "—";
+    $("QualityLabel").textContent = `${metrics.codec || "H.265"} ${metrics.bitrate_kbps || "—"} Kbps`;
+    $("FrameSizeLabel").textContent = metrics.segment_bytes ? `${(metrics.segment_bytes / 1024).toFixed(0)} KB/片段` : "— KB/片段";
+    $("DropValue").textContent = dropped.toLocaleString();
+    $("ViewerValue").textContent = metrics.viewer_count || 0;
+    $("ViewerCount").textContent = `观看端 ${metrics.viewer_count || 0}`;
+    $("ReconnectValue").textContent = Number(metrics.agent_reconnects || 0) + Number(metrics.capture_reconnects || 0);
+    $("HealthValue").textContent = online ? `${health}%` : "离线";
+    $("HealthBar").style.width = `${health}%`;
+    if (video.videoWidth) $("Profile").textContent = `${video.videoWidth} × ${video.videoHeight} · ${metrics.codec || "H.265"} · ${fps || "—"} FPS · ${policy.TARGET_BUFFER_SECONDS}s 缓冲`;
   }
 
   function connectMetrics() {
@@ -329,7 +331,7 @@
       metricsSocket.onclose = null;
       metricsSocket.close();
     }
-    const vehicleId = $("vehicleSelect").value || "VHC-001";
+    const vehicleId = vehicleSelect.value || "VHC-001";
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
     metricsSocket = new WebSocket(`${protocol}//${location.host}/ws/metrics/${encodeURIComponent(vehicleId)}?camera_id=${cameraId}`);
     metricsSocket.onmessage = (event) => {
@@ -346,9 +348,9 @@
     rebuffering = false;
     video.classList.remove("hidden");
     canvas.style.display = "none";
-    $("camera2Placeholder").classList.add("hidden");
+    $("Placeholder").classList.add("hidden");
     stage.classList.add("has-video");
-    $("camera2Profile").textContent = `${video.videoWidth} × ${video.videoHeight} · ${$("camera2Profile").textContent}`;
+    $("Profile").textContent = `${video.videoWidth} × ${video.videoHeight} · ${$("Profile").textContent}`;
   });
   video.addEventListener("waiting", () => { if (started) rebuffering = true; });
   video.addEventListener("stalled", () => { if (started) rebuffering = true; });
@@ -361,21 +363,21 @@
     monitorLatency(playbackLatency);
     renderMetrics(latestMetrics);
   });
-  $("camera2SnapshotButton").addEventListener("click", () => {
+  $("SnapshotButton").addEventListener("click", () => {
     if (!video.videoWidth) return;
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext("2d").drawImage(video, 0, 0);
     const link = document.createElement("a");
-    link.download = `camera-002-${Date.now()}.jpg`;
+    link.download = `${cameraId}-${Date.now()}.jpg`;
     link.href = canvas.toDataURL("image/jpeg", .94);
     link.click();
   });
-  $("camera2FullscreenButton").addEventListener("click", () => {
+  $("FullscreenButton").addEventListener("click", () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else stage.requestFullscreen().catch(() => {});
   });
-  $("vehicleSelect").addEventListener("change", () => { latencyStats.reset(); connect(); connectMetrics(); });
+  vehicleSelect.addEventListener("change", () => { latencyStats.reset(); connect(); connectMetrics(); });
   window.addEventListener("beforeunload", () => { clearTimeout(reconnectTimer); clearTimeout(metricsTimer); closeSocket(); metricsSocket?.close(); clearPlayer(); });
   setInterval(() => {
     monitorPlayback();
@@ -386,4 +388,4 @@
   });
   connect();
   connectMetrics();
-})();
+});

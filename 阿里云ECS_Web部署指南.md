@@ -207,38 +207,81 @@ sudo journalctl -u vshield-web -n 100 --no-pager
 
 更新代码、配置或证书后运行 `sudo systemctl restart vshield-web`，再检查 `/healthz`、网页和 Jetson 上传。当前实例使用 `/root/icv_backend` 和 `root` 时，`WorkingDirectory`、`EnvironmentFile`、`ExecStart` 与证书归属都要按实际值修改。当前服务使用**单进程内存车辆状态与视频播放凭证**；不要自行改为多个 Uvicorn worker，否则不同连接可能落到不同内存状态。
 
-## 10. 短期证书续期
+## 10. IP 证书自动续期与项目同步
 
-Let's Encrypt 的 IP 证书有效期约 6 天，不能只签发一次。Certbot 会在 `/etc/letsencrypt/live/` 下更新证书，但 Uvicorn 与 Nginx 读取的是项目 `.tls/` 中的副本，所以**每次成功续期后还要重新复制证书、重启云端并重载 Nginx**。Certbot 的 [自动续期与 deploy hook 文档](https://eff-certbot.readthedocs.io/en/stable/using.html)说明了这一机制。
+当前实例的证书名称为 `47.109.71.25`。Certbot 更新 `/etc/letsencrypt/live/47.109.71.25/` 后，部署钩子把证书和私钥同步到 `/root/icv_backend/.tls/`，检查 Nginx 配置并重载公网 HTTPS 服务。以下命令在 ECS 的 root 终端执行。采用第 5 节的 standalone 验证时，续期期间 ECS 须在线，公网 TCP 80 须可达，并可供 Certbot 绑定。[Certbot 自动续期说明](https://eff-certbot.readthedocs.io/en/stable/using.html#renewing-certificates)
 
-若 ECS 持续运行，可在 `/etc/letsencrypt/renewal-hooks/deploy/vshield-web.sh` 创建以下脚本。将证书目录名称、服务用户名和项目路径改成实际值：
+### 一次性配置部署钩子
 
-```sh
-#!/bin/sh
-set -eu
-[ "$RENEWED_LINEAGE" = "/etc/letsencrypt/live/实际证书名称" ] || exit 0
-APP_CERT_DIR=/home/ubuntu/ICV_Cybersecurity_System/.tls
-install -m 644 -o ubuntu -g ubuntu "$RENEWED_LINEAGE/fullchain.pem" "$APP_CERT_DIR/fullchain.pem"
-install -m 600 -o ubuntu -g ubuntu "$RENEWED_LINEAGE/privkey.pem" "$APP_CERT_DIR/privkey.pem"
-systemctl try-restart vshield-web.service
-systemctl reload nginx
-```
-
-保存后运行：
+先执行 `ls -l /etc/letsencrypt/renewal-hooks/deploy/`。目录为空时，运行以下命令。如果已有处理本项目的钩子，请核对并更新已有文件，避免重复部署。
 
 ```bash
-sudo chmod 755 /etc/letsencrypt/renewal-hooks/deploy/vshield-web.sh
-systemctl list-timers --all | grep -i certbot
-sudo /snap/bin/certbot renew --dry-run --run-deploy-hooks
+cat > /etc/letsencrypt/renewal-hooks/deploy/vshield-web.sh <<'EOF'
+#!/bin/sh
+set -eu
+
+[ "${RENEWED_LINEAGE:-}" = "/etc/letsencrypt/live/47.109.71.25" ] || exit 0
+
+TLS_DIR=/root/icv_backend/.tls
+install -m 0644 "$RENEWED_LINEAGE/fullchain.pem" "$TLS_DIR/fullchain.pem"
+install -m 0600 "$RENEWED_LINEAGE/privkey.pem"   "$TLS_DIR/privkey.pem"
+
+nginx -t
+systemctl reload nginx
+EOF
+
+chmod 750 /etc/letsencrypt/renewal-hooks/deploy/vshield-web.sh
 ```
 
-确认 Certbot 的自动续期计时器存在；若没有，请按 [Certbot 安装说明](https://certbot.eff.org/instructions?os=snap&ws=other)配置定时续期。`--dry-run --run-deploy-hooks` 会测试续期并用**当前有效证书**执行复制/重启钩子，不会把测试证书投入使用。自动续期期间，TCP 80 必须保持可从公网访问，且不能被其他服务占用。
+### 首次同步与验证
 
-若实例经常关机，可不依赖自动计时器：每次启动先检查 `sudo /snap/bin/certbot certificates` 的到期时间；到期前开放 TCP 80，执行 `sudo /snap/bin/certbot renew`，让上述 deploy hook 复制并重启服务。若停机后**公网 IP 变化**，旧 IP 证书不再匹配：更新 `run_cloud.py`、Jetson 配置，并按第 5 节为新 IP 重新签发、复制证书。
+如果证书已经续期，可立即运行钩子，将当前正式证书部署到项目并逐项比对。两份文件都一致后才会打印确认信息。
+
+```bash
+CERT_DIR=/etc/letsencrypt/live/47.109.71.25
+TLS_DIR=/root/icv_backend/.tls
+
+RENEWED_LINEAGE="$CERT_DIR" /etc/letsencrypt/renewal-hooks/deploy/vshield-web.sh &&
+cmp "$CERT_DIR/fullchain.pem" "$TLS_DIR/fullchain.pem" &&
+cmp "$CERT_DIR/privkey.pem" "$TLS_DIR/privkey.pem" &&
+echo "证书和私钥已同步，Nginx 已重载"
+```
+
+若四路版共用这份证书，执行 `readlink -f /root/icv_backend_video/.tls` 应得到 `/root/icv_backend/.tls`。两套代码即可通过各自的 `.tls` 路径读取同一份文件。
+
+### 检查定时器并模拟续期
+
+```bash
+systemctl list-timers --all | grep -i certbot
+/snap/bin/certbot renew --cert-name 47.109.71.25 --dry-run --run-deploy-hooks
+```
+
+第一条应显示 `snap.certbot.renew.timer` 的下次检查时间。第二条模拟续期，并用当前有效的正式证书测试部署钩子。若出现 `Hook 'deploy-hook' ran with error output`，请看后续输出。已验证实例中，`nginx -t` 将 `syntax is ok` 和 `test is successful` 写入标准错误流，最终 Certbot 显示 `all simulated renewals succeeded`。若出现其他错误，检查 `/var/log/letsencrypt/letsencrypt.log`。
+
+### 日常续期与服务加载
+
+定时器会定期检查证书，实际续期成功后自动同步文件并重载 Nginx。若 ECS 曾长期关机，可在开机后手动检查并触发到期续期：
+
+```bash
+/snap/bin/certbot certificates
+/snap/bin/certbot renew --cert-name 47.109.71.25
+```
+
+Nginx 重载后会向公网提供新证书。Python 后端在进程启动时加载证书，方便短暂中断视频时，重启当前运行的那一版 `run_cloud.py` 即可。若由 systemd 管理该版本，重启对应服务。
+
+可比较公网 443 和项目证书的到期时间及 SHA-256 指纹：
+
+```bash
+openssl s_client -connect 47.109.71.25:443 </dev/null 2>/dev/null |
+  openssl x509 -noout -enddate -fingerprint -sha256
+openssl x509 -in /root/icv_backend/.tls/fullchain.pem -noout -enddate -fingerprint -sha256
+```
+
+若实例公网 IP 变化，应按第 5 节为新 IP 签发证书，并更新钩子中的证书目录、续期命令和部署配置中的公网地址。
 
 ## 11. 从公网 8001/8002 迁移到统一 443
 
-当前 ECS 已使用 `/root/icv_backend`、公网 IP `8.137.118.230` 和 `/root/icv_backend/.tls/`。以下按这个实际环境说明切换顺序；若实例 IP 或目录变化，使用新值。
+以下为此前实例的迁移示例，项目目录为 `/root/icv_backend`、公网 IP `8.137.118.230` 和 `/root/icv_backend/.tls/`。以下按这个实际环境说明切换顺序；若实例 IP 或目录变化，使用新值。
 
 1. 按第 2 节将当前版本的 `run_cloud.py`、`server.py`、`backend/`、`static/` 和 `deploy/nginx-vshield.conf.example` 同步到 ECS；将整个新版 `jetson_edge/` 同步到 Jetson，远端 CANoe 同步新版 `canoe_gateway/`。保持 Jetson 的 `start_edge.py` 入口；CANoe 电脑先手动打开工程和 Measurement，再运行 `canoe_attack_agent.py` 或 `start_canoe_agent.cmd`。同步时保留实例上的 `.tls/`、可选的 `.secrets/` 和运行数据。
 2. 在 ECS 的 `run_cloud.py` 中确认 `CLOUD_NETWORK_MODE = "ecs"`、`CLOUD_ECS_PUBLIC_IP = "8.137.118.230"`。若三端沿用源码默认令牌，无需配置 `VEHICLE_INGEST_TOKEN`。若更换令牌，则按第 3 节将同一个新值配置到 ECS、Jetson 和 CANoe。
@@ -266,28 +309,4 @@ apt install -y nginx
 cp deploy/nginx-vshield.conf.example /etc/nginx/conf.d/vshield.conf
 nginx -t
 systemctl enable --now nginx
-```
-
-## IP证书6天后过期处理
-```bash
-# 先确认安全组放通 TCP 80，且本机没有程序占用 80
-ss -lntp | grep ':80'
-
-# 80 空闲后续期
-/snap/bin/certbot renew --cert-name 8.137.118.230
-
-# 将新证书复制到当前项目使用的位置
-install -m 644 /etc/letsencrypt/live/8.137.118.230/fullchain.pem /root/icv_backend/.tls/fullchain.pem
-install -m 600 /etc/letsencrypt/live/8.137.118.230/privkey.pem /root/icv_backend/.tls/privkey.pem
-
-systemctl reload nginx
-```
-
-
-新实例申请证书
-```bash
-install -d -m 700 .tls
-install -m 644 /etc/letsencrypt/live/8.137.118.230/fullchain.pem .tls/fullchain.pem
-install -m 600 /etc/letsencrypt/live/8.137.118.230/privkey.pem .tls/privkey.pem
-openssl x509 -in .tls/fullchain.pem -noout -dates -ext subjectAltName
 ```

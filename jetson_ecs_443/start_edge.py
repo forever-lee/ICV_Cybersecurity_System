@@ -49,7 +49,7 @@ RESTART_DELAY_SECONDS = 3
 MAX_LOG_BYTES = 20 * 1024 * 1024
 CLOUD_NETWORK_MODE = "ecs"  # "public"（cpolar）、"lan" 或 "ecs"
 CLOUD_LAN_IP = ""  # lan 模式填写笔记本的局域网 IPv4
-CLOUD_ECS_PUBLIC_IP = "8.137.118.230"  # ecs 模式填写实例运行后的公网 IPv4
+CLOUD_ECS_PUBLIC_IP = "47.109.71.25"  # ecs 模式填写实例运行后的公网 IPv4
 DEFAULT_CLOUD_HTTP_URL = "https://icvseclxy.vip.cpolar.cn"
 DEFAULT_CLOUD_WS_URL = "wss://icvsecvideo.vip.cpolar.cn"
 DATA_PORT = 8001
@@ -218,12 +218,8 @@ def check_expected_body_address():
 
 def device_ping_targets():
     """Return the vehicle-side devices checked before component startup."""
-    camera_urls = (
-        os.getenv("CAMERA_1_RTSP_URL", "rtsp://192.168.4.88:8554/main"),
-        os.getenv("CAMERA_2_RTSP_URL", "rtsp://192.168.4.86:8554/main"),
-    )
     targets = []
-    for index, camera_url in enumerate(camera_urls, start=1):
+    for index, (_, _, camera_url) in enumerate(configured_cameras(), start=1):
         host = urlsplit(camera_url).hostname
         if host:
             targets.append(("摄像头{}".format(index), host))
@@ -278,18 +274,12 @@ def check_device_connectivity():
 
 def configured_cameras():
     """Return the camera components configured for this edge deployment."""
-    return [
-        (
-            "camera-001",
-            "camera-001",
-            os.getenv("CAMERA_1_RTSP_URL", "rtsp://192.168.4.88:8554/main"),
-        ),
-        (
-            "camera-002",
-            "camera-002",
-            os.getenv("CAMERA_2_RTSP_URL", "rtsp://192.168.4.86:8554/main"),
-        ),
-    ]
+    cameras = []
+    for index, host in enumerate(("192.168.4.87", "192.168.4.90", "192.168.4.91", "192.168.4.89"), start=1):
+        camera_id = "camera-{:03d}".format(index)
+        url = os.getenv("CAMERA_{}_RTSP_URL".format(index), "rtsp://{}:8554/main".format(host))
+        cameras.append((camera_id, camera_id, url))
+    return cameras
 
 
 def rtsp_endpoint_reachable(rtsp_url, timeout=1.0):
@@ -376,7 +366,7 @@ def discover_reachable_camera_indexes(cameras=None):
 
 
 def resolve_edge_vehicle_id(reachable_camera_indexes, cameras=None):
-    """Use the same vehicle identity for both cameras and all domains."""
+    """Use the same vehicle identity for all cameras and all domains."""
     vehicle_id = os.getenv("EDGE_VEHICLE_ID", "VHC-001").strip() or "VHC-001"
     print("[EDGE IDENTITY] vehicle_id={} reachable_cameras={}".format(
         vehicle_id, len(reachable_camera_indexes)
@@ -442,6 +432,7 @@ def build_components(
     edge_session_started_at_ms=None,
     reachable_camera_indexes=None,
     edge_vehicle_id=None,
+    video_only=False,
 ):
     cloud_http_url, cloud_ws_url, ingest_token = required_environment()
     edge_session_id = edge_session_id or uuid.uuid4().hex
@@ -460,10 +451,11 @@ def build_components(
         "EDGE_SESSION_STARTED_AT_MS": str(edge_session_started_at_ms),
     }
     components = []
-    components.extend(build_body_components(Component, enabled, common_cloud_environment, edge_vehicle_id, interface_for_address, BODY_AGENT_PATH, cloud_http_url))
-    components.extend(build_navigation_components(Component, enabled, common_cloud_environment, edge_vehicle_id, NAVIGATION_FILE, NAVIGATION_UPLOADER_PATH))
-    components.extend(build_wifi_components(Component, enabled, common_cloud_environment, edge_vehicle_id, interface_for_address))
-    components.extend(build_bluetooth_components(Component, enabled, common_cloud_environment, edge_vehicle_id, interface_for_address, BLUETOOTH_AGENT_PATH))
+    if not video_only:
+        components.extend(build_body_components(Component, enabled, common_cloud_environment, edge_vehicle_id, interface_for_address, BODY_AGENT_PATH, cloud_http_url))
+        components.extend(build_navigation_components(Component, enabled, common_cloud_environment, edge_vehicle_id, NAVIGATION_FILE, NAVIGATION_UPLOADER_PATH))
+        components.extend(build_wifi_components(Component, enabled, common_cloud_environment, edge_vehicle_id, interface_for_address))
+        components.extend(build_bluetooth_components(Component, enabled, common_cloud_environment, edge_vehicle_id, interface_for_address, BLUETOOTH_AGENT_PATH))
     components.extend(build_video_components(Component, enabled, common_cloud_environment, edge_vehicle_id, NAVIGATION_FILE, configured_cameras, reachable_camera_indexes))
     return components
 
@@ -493,14 +485,20 @@ def sender_components(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--video-only", action="store_true", help="probe cameras and start only video uploaders")
     parser.add_argument("--wifi-sender", action="store_true", help="connect Wi-Fi and start BMS sender")
     parser.add_argument("--ble-sender", action="store_true", help="start sibling ble_sender/ble_s32_sender.py")
     parser.add_argument("--wifi-interface", default="wlP7p1s0")
     parser.add_argument("--wifi-ssid", default="S32K344_WIFI")
     args = parser.parse_args()
-    check_expected_body_address()
-    check_device_connectivity()
+    if args.video_only and (args.wifi_sender or args.ble_sender):
+        parser.error("--video-only cannot be combined with sender options")
+    if not args.video_only:
+        check_expected_body_address()
+        check_device_connectivity()
     reachable_camera_indexes = discover_reachable_camera_indexes()
+    if args.video_only and not reachable_camera_indexes:
+        return 1
     edge_vehicle_id = resolve_edge_vehicle_id(reachable_camera_indexes)
     LOG_DIR.mkdir(exist_ok=True)
     lock_handle = acquire_instance_lock()
@@ -513,11 +511,13 @@ def main():
         edge_session_started_at_ms,
         reachable_camera_indexes,
         edge_vehicle_id,
+        video_only=args.video_only,
     )
     print("Edge session: {} vehicle_id={}".format(
         edge_session_id, edge_vehicle_id
     ))
-    print_domain_link_diagnostics()
+    if not args.video_only:
+        print_domain_link_diagnostics()
     stopping = False
 
     def request_stop(_signum, _frame):

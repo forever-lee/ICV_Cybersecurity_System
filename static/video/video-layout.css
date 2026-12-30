@@ -1,4 +1,4 @@
-/* ── 智能驾驶域：左右分栏（双视频与下方地图、遥测） ───────────────────────── */
+/* ── 智能驾驶域：左右分栏（四路视频与下方地图、遥测） ───────────────────────── */
 .adas-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .split-column { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .camera-metrics-title { color: #85aabc; font-size: 14px; font-weight: 600; letter-spacing: .08em; padding: 2px 2px 0; }
@@ -34,8 +34,8 @@
 .video-actions select { height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; background: #101e2a; color: #d5e8f2; font-size: 14px; }
 
 @media (min-width: 1181px) {
-  .adas-split[data-focus=""] { grid-template-rows: repeat(4, auto); align-items: stretch; }
-  .adas-split[data-focus=""] > .split-column { display: grid; grid-template-rows: subgrid; grid-row: span 4; }
+  .adas-split[data-focus=""] { grid-template-rows: repeat(7, auto); align-items: stretch; }
+  .adas-split[data-focus=""] > .split-column { display: grid; grid-template-rows: subgrid; grid-row: span 7; }
   .telemetry-panel { display: flex; flex-direction: column; }
   .telemetry-panel .driving-telemetry, #mapPanel .map-shell { flex: 1 0 auto; }
 }
