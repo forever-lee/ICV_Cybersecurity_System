@@ -21,8 +21,9 @@ camera, exposure, and lighting setup.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from sys import platform
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import cv2
@@ -80,6 +81,7 @@ class ComparisonResult:
     passed: bool
     status: str
     critical_failures: List[str]
+    threshold_failures: List[str] = field(default_factory=list)
 
 
 def source_kind(path: str) -> str:
@@ -428,7 +430,8 @@ def _ecc_refinement(
     )
 
 
-def align_frames(reference: np.ndarray, candidate: np.ndarray, auto_align: bool = True) -> AlignmentResult:
+def align_frames(reference: np.ndarray, candidate: np.ndarray, auto_align: bool = True,
+                 *, switch_photo: bool = False) -> AlignmentResult:
     """Align ``candidate`` to ``reference`` without hiding alignment failure.
 
     Same-size inputs always retain an identity baseline.  This is important for
@@ -506,7 +509,11 @@ def align_frames(reference: np.ndarray, candidate: np.ndarray, auto_align: bool 
             # A same-resolution screenshot should never jump to a large
             # content-derived transform: repeated icons can otherwise produce
             # a mathematically valid but semantically wrong homography.
-            if mean_displacement <= 0.05 * diagonal and (
+            # Two phone photos can have identical dimensions and quite different
+            # framing. Switch inspection also verifies the neighbouring row label.
+            if switch_photo and homography.confidence >= 0.75 and homography_correlation > baseline_correlation + 0.05:
+                selected = homography
+            elif mean_displacement <= 0.05 * diagonal and (
                 homography_correlation >= baseline_correlation + 0.01
                 or (
                     mean_displacement <= 0.005 * diagonal
@@ -864,6 +871,7 @@ def compare_frames(
     color_threshold: Optional[float] = 8.0,
     roi_config: Optional[Any] = None,
     normalize_luminance: bool = True,
+    switch_photo: bool = False,
 ) -> ComparisonResult:
     """Compare an expected HMI frame with an actual screen frame.
 
@@ -881,6 +889,11 @@ def compare_frames(
     explicit ``INVALID`` status, even though diagnostic scores are returned.
     """
 
+    # OpenCV on Windows can abort at process exit when an executor worker
+    # creates the first OpenCL context. Select CPU on the HMI worker itself.
+    if platform == "win32":
+        cv2.ocl.setUseOpenCL(False)
+
     _validate_frame(first, "期望图像")
     _validate_frame(second, "实际图像")
     difference_threshold = float(np.clip(difference_threshold, 0.01, 1.0))
@@ -891,7 +904,7 @@ def compare_frames(
     color_threshold_value = 8.0 if color_threshold is None else max(0.0, float(color_threshold))
 
     rois, ignore_regions, global_config = _split_roi_config(roi_config)
-    alignment = align_frames(first, second, auto_align=auto_align)
+    alignment = align_frames(first, second, auto_align=auto_align, switch_photo=switch_photo)
     aligned = alignment.aligned
     height, width = first.shape[:2]
 
@@ -968,13 +981,26 @@ def compare_frames(
     )
     color_bad_ratio_maximum = _threshold_percent(global_config.get("color_bad_ratio_max", 10.0), 10.0)
     mean_delta_e_maximum = float(global_config.get("mean_delta_e_max", global_config.get("max_mean_delta_e", float("inf"))))
-    global_passed = (
-        global_metrics["structural_similarity"] >= structural_minimum
-        and global_metrics["similarity"] >= overall_minimum
-        and global_metrics["difference_ratio"] <= difference_ratio_maximum
-        and (not color_enabled or global_metrics["color_difference_ratio"] <= color_bad_ratio_maximum)
-        and (not color_enabled or global_metrics["mean_delta_e"] <= mean_delta_e_maximum)
-    )
+    # Produce diagnostics from the same thresholds used to make the decision.
+    checks = [
+        ("综合相似度", "similarity", ">=", overall_minimum),
+        ("结构相似度", "structural_similarity", ">=", structural_minimum),
+        ("差异面积", "difference_ratio", "<=", difference_ratio_maximum),
+    ]
+    if color_enabled:
+        checks.extend([
+            ("色差超限面积", "color_difference_ratio", "<=", color_bad_ratio_maximum),
+            ("平均色差", "mean_delta_e", "<=", mean_delta_e_maximum),
+        ])
+    threshold_failures = []
+    for label, key, op, limit in checks:
+        value = global_metrics[key]
+        ok = value >= limit if op == ">=" else value <= limit
+        if not ok:
+            unit = "" if key == "mean_delta_e" else "%"
+            bound = "至少" if op == ">=" else "至多"
+            threshold_failures.append(f"{label} {value:.2f}{unit}（要求{bound} {limit:g}{unit}）")
+    global_passed = not threshold_failures
 
     roi_results = []
     critical_failures = []
@@ -1187,6 +1213,7 @@ def compare_frames(
         passed=passed,
         status=status,
         critical_failures=critical_failures + ["OCR 无效：{}".format(message) for message in ocr_errors],
+        threshold_failures=threshold_failures,
     )
 
 

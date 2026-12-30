@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>EV460 · Vector 对时时钟</title>
+<style>
+  body{margin:0;height:100vh;background:#0a1721;color:white;display:grid;place-content:center;text-align:center;font:3vw system-ui}
+  time{font:bold 25vw/1.35 Consolas,monospace;color:#fff}
+  small{color:#79d8d5}
+</style>
+<small>VECTOR · 秒 / 毫秒</small>
+<time></time>
+<div>请在采集电脑上使用 · 单击全屏</div>
+<script>
+  const clock = document.querySelector("time");
+  function tick(){
+    clock.textContent = String(Date.now() % 60000).padStart(5,"0").replace(/(..)(...)/,"$1.$2");
+    requestAnimationFrame(tick);
+  }
+  tick();
+  document.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+</script>
+</html>

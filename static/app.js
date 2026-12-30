@@ -176,7 +176,7 @@
       if (key === "cockpit" && window.VShieldCockpit) {
         window.VShieldCockpit.render(root, {
           vehicleId: () => state.vehicleId,
-          toast,
+          toast, video, wsUrl, formatFrameTime,
         });
         return;
       }
@@ -214,6 +214,7 @@
   function navigate(view, updateHash = true) {
     if (!VIEW_NAMES[view]) view = "overview";
     state.currentView = view;
+    window.VShieldCockpit?.navigate(view);
     document.querySelectorAll("[data-view-panel]").forEach((panel) => panel.classList.toggle("active", panel.dataset.viewPanel === view));
     document.querySelectorAll(".side-link[data-view]").forEach((link) => link.classList.toggle("active", link.dataset.view === view));
     $("currentViewName").textContent = VIEW_NAMES[view];
@@ -796,6 +797,7 @@
   }
 
   function destroyMediaSource(preserveLastFrame = false) {
+    window.VShieldCockpit?.resetMedia();
     let heldLastFrame = false;
     if (preserveLastFrame && video.videoWidth && video.videoHeight) {
       try {
@@ -909,6 +911,7 @@
       createdAt: Number(view.getBigUint64(9, false)),
       payload: buffer.slice(FMP4_HEADER_SIZE),
     };
+    window.VShieldCockpit?.prepareSegment(item);
     if (item.kind === 0) {
       const mime = mediaMimeFromInit(item.payload);
       if (!mime) {
@@ -975,6 +978,7 @@
     if (state.sourceBuffer && state.sourceBuffer.buffered.length) {
       const ranges = state.sourceBuffer.buffered;
       const start = ranges.start(0);
+      window.VShieldCockpit?.segmentAppended(item, ranges);
       const end = ranges.end(ranges.length - 1);
       const ahead = Math.max(0, end - (video.currentTime || start));
       const bufferedDuration = end - start;
@@ -1001,6 +1005,7 @@
 
   video.addEventListener("playing", () => {
     state.h264Active = true;
+    window.VShieldCockpit?.playing(state.mediaSource, state.mediaMime);
     state.h264Rebuffering = false;
     if (state.decoderAccelerationLabel === "解码能力未确认") {
       state.decoderAccelerationLabel = "画面已播放 · 解码方式未知";
@@ -1360,6 +1365,7 @@
       canvas.height = frame.height;
     }
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    window.VShieldCockpit?.jpeg(source, frame, state.liveSocket);
     const now = Date.now();
     const latency = Math.max(0, now - frame.capturedAt);
     state.playbackLatency = latency;
@@ -2197,6 +2203,7 @@
     $("connectionPill").classList.toggle("online", online);
     $("connectionPill").classList.toggle("offline", !online);
     $("connectionText").textContent = label;
+    window.VShieldCockpit?.connection(online, online ? "中控画面在线" : label);
   }
 
   function updateFpsBars(fps) {

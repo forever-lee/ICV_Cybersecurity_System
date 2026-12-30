@@ -166,6 +166,24 @@ class CanLogServiceTests(unittest.TestCase):
         self.assertNotIn("HU_ACFanAdjustValueReq", [item["name"] for item in request["signals"]])
         self.assertTrue(replay["frames"][3]["changed"])
 
+    def test_trace_preserves_submillisecond_timing_and_compares_within_channel(self):
+        messages = [
+            frame(1.0, 0x2F9, 1, channel=0),
+            frame(1.000125, 0x2F9, 2, channel=1),
+            frame(1.000250, 0x2F9, 1, channel=0),
+            frame(1.000750, 0x2F9, 2, channel=0),
+        ]
+        messages[0].is_rx = True
+        messages[1].is_rx = False
+        self.reader_data[self.hvac_log.name] = messages
+        log_id = next(log["id"] for log in self.service.catalog()["logs"] if log["name"] == self.hvac_log.name)
+        frames = self.service.replay(log_id, "front_defrost")["frames"]
+        self.assertEqual([f["offset_us"] for f in frames], [0, 125, 250, 750])
+        self.assertEqual([f["offset_ms"] for f in frames], [0, 0, 0, 1])
+        self.assertEqual([f["is_rx"] for f in frames], [True, False, None, None])
+        self.assertEqual([f["changed"] for f in frames], [False, False, False, True])
+        self.assertEqual([f["signals"][0]["changed"] for f in frames], [False, False, False, True])
+
     def test_replay_decodes_three_real_car_fields_from_0x330_data_byte_two(self):
         values = (0x15, 0x16, 0x1A, 0x2A)
         messages = []

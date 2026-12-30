@@ -797,10 +797,11 @@ class CanLogService:
         *,
         sequence: int,
         first_relevant_timestamp: float,
-        previous_signals: Dict[Tuple[int, str], Tuple[Any, Any]],
-        previous_data: Dict[int, str],
+        previous_signals: Dict[Tuple[str, int, str], Tuple[Any, Any]],
+        previous_data: Dict[Tuple[str, int], str],
     ) -> Dict[str, Any]:
         can_id = int(message.arbitration_id)
+        channel = self._message_channel(message)
         data = bytes(getattr(message, "data", b"") or b"")
         data_hex = " ".join("{:02X}".format(value) for value in data)
         definition, dbc_source = self._message_for_id(can_id, profile["signal_names"])
@@ -841,7 +842,7 @@ class CanLogService:
                     text = str(candidate)
             signal_definition = definition_signals.get(signal_name)
             unit = str(getattr(signal_definition, "unit", None) or "")
-            state_key = (can_id, signal_name)
+            state_key = (channel, can_id, signal_name)
             signature = (value, text)
             changed = state_key in previous_signals and previous_signals[state_key] != signature
             previous_signals[state_key] = signature
@@ -855,17 +856,22 @@ class CanLogService:
                 "changed": changed,
             })
 
-        raw_changed = can_id in previous_data and previous_data[can_id] != data_hex
-        previous_data[can_id] = data_hex
+        frame_key = (channel, can_id)
+        raw_changed = frame_key in previous_data and previous_data[frame_key] != data_hex
+        previous_data[frame_key] = data_hex
         timestamp = float(getattr(message, "timestamp", first_relevant_timestamp))
+        offset = max(0.0, timestamp - first_relevant_timestamp)
+        is_rx = getattr(message, "is_rx", None)
         return {
-            "offset_ms": max(0, int(round((timestamp - first_relevant_timestamp) * 1000))),
+            "offset_ms": round(offset * 1000),
+            "offset_us": round(offset * 1_000_000),
             "can_id": _format_can_id(can_id),
             "message_name": message_name,
             "cycle_ms": int(cycle_time) if isinstance(cycle_time, (int, float)) else None,
             "data_hex": data_hex,
             "dlc": int(getattr(message, "dlc", len(data)) or len(data)),
-            "channel": self._message_channel(message),
+            "channel": channel,
+            "is_rx": is_rx if isinstance(is_rx, bool) else None,
             "sender": sender,
             "receivers": receivers,
             "direction": direction,
@@ -984,8 +990,8 @@ class CanLogService:
             selected.sort(key=lambda message: float(getattr(message, "timestamp", 0.0)))
 
             first_relevant_timestamp = first_relevant_timestamp or 0.0
-            previous_signals: Dict[Tuple[int, str], Tuple[Any, Any]] = {}
-            previous_data: Dict[int, str] = {}
+            previous_signals: Dict[Tuple[str, int, str], Tuple[Any, Any]] = {}
+            previous_data: Dict[Tuple[str, int], str] = {}
             frames = [
                 self._normalise_frame(
                     message,

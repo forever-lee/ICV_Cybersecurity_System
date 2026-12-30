@@ -55,6 +55,8 @@ from backend.body.body_service import (
 )
 from backend.body.body_blf_monitor import MAX_UPLOAD_BYTES, summarize_blf, vector_monitor, edge_monitor_for
 from backend.navigation.navigation_service import normalize_navigation as normalize_navigation_sample
+from backend.cockpit.cockpit_can import CockpitCanState
+from backend.cockpit.cockpit_routes import CockpitRoutes
 from backend.cockpit.cockpit_can_log_service import (
     CanLogDependencyError,
     CanLogError,
@@ -141,8 +143,9 @@ LOGGER = logging.getLogger("vehicle-cloud")
 CAN_LOG_SERVICE = get_can_log_service(BASE_DIR)
 
 
-class VehicleState:
+class VehicleState(CockpitCanState):
     def __init__(self, vehicle_id):
+        super().__init__()
         self.vehicle_id = vehicle_id
         self.frame = None
         self.frame_buffer = deque(maxlen=CLOUD_FRAME_BUFFER_FRAMES)
@@ -805,6 +808,9 @@ def resolve_reference_image(reference_url):
     if not isinstance(reference_url, str):
         raise HTTPException(status_code=400, detail="expected_image must be a reference-library URL")
     clean_path = reference_url.split("?", 1)[0].replace("\\", "/")
+    baseline = re.fullmatch(r"/api/cockpit/baselines/expected/([0-9]{1,18})/([a-fA-F0-9]{64})", clean_path)
+    if baseline:
+        return _decode_reference(cockpit._baseline_file("expected", int(baseline[1]), baseline[2]))
     roots = (
         ("/static/reference-library/", REFERENCE_LIBRARY_DIR),
         ("/api/cockpit/expected/", COCKPIT_EXPECTED_IMAGE_DIR),
@@ -824,6 +830,10 @@ def resolve_reference_image(reference_url):
         raise HTTPException(status_code=400, detail="invalid expected_image path")
     if not candidate.is_file():
         raise HTTPException(status_code=404, detail="expected image was not found")
+    return _decode_reference(candidate)
+
+
+def _decode_reference(candidate):
     encoded = np.fromfile(str(candidate), dtype=np.uint8)
     image = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
     if image is None:
@@ -1233,6 +1243,9 @@ async def security_headers(request: Request, call_next):
         "/healthz", "/readyz", "/public/live/VHC-001",
     }
     domain_ingest = request.method == "POST" and "/domains/" in request.url.path
+    cockpit_can_ingest = request.method == "POST" and bool(
+        re.fullmatch(r"/api/vehicles/[^/]+/cockpit/can", request.url.path)
+    )
     body_inspector_ingest = (
         request.method == "POST" and request.url.path.endswith("/body/edge-monitor")
     )
@@ -1260,6 +1273,7 @@ async def security_headers(request: Request, call_next):
         DASHBOARD_ACCESS_TOKEN
         and not public_path
         and not domain_ingest
+        and not cockpit_can_ingest
         and not body_inspector_ingest
         and not bluetooth_ingest
         and not bluetooth_control_poll
@@ -1436,6 +1450,7 @@ async def cockpit_can_flow_replay(log_id: str, feature_id: str, limit: int = 400
         key=lambda value: int(value[2:], 16),
     )
     replay["message_count"] = len(replay["message_ids"])
+    await cockpit.attach_action_window(replay, feature_id)
     return replay
 
 
@@ -1479,77 +1494,8 @@ async def vehicle_history(vehicle_id: str):
     return {"vehicle_id": vehicle_id, "samples": list(registry.get(vehicle_id).history)}
 
 
-@app.post("/api/vehicles/{vehicle_id}/cockpit/compare")
-async def compare_cockpit_images(vehicle_id: str, request: Request):
-    """Compare a local reference image with a captured or uploaded HMI frame."""
-
-    state = registry.get(vehicle_id)
-    maximum_json_bytes = ((MAX_COMPARISON_IMAGE_BYTES + 2) // 3) * 4 + 65536
-    try:
-        content_length = int(request.headers.get("content-length", "0"))
-    except ValueError:
-        content_length = 0
-    if content_length > maximum_json_bytes:
-        raise HTTPException(status_code=413, detail="comparison payload is too large")
-    try:
-        payload = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="invalid JSON payload")
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="comparison payload must be an object")
-
-    expected_path, expected_image = resolve_reference_image(payload.get("expected_image"))
-    actual_image = decode_comparison_image(payload.get("actual_image"))
-    try:
-        compare_function = _HMI_COMPARE_FUNCTION or initialize_hmi_comparison()
-        if compare_function is None:
-            raise RuntimeError(HMI_COMPARISON_RUNTIME["error"] or "图像比对算法未就绪")
-        result = await asyncio.to_thread(compare_function, expected_image, actual_image)
-    except HTTPException:
-        raise
-    except (RuntimeError, ImportError) as error:
-        LOGGER.error("hmi_comparison_unavailable error=%s", error)
-        raise HTTPException(status_code=503, detail=str(error))
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
-    except Exception as error:
-        LOGGER.exception("hmi_comparison_failure vehicle_id=%s", state.vehicle_id)
-        raise HTTPException(status_code=500, detail="图像比对失败：{}".format(error))
-
-    alignment = result.alignment
-    return {
-        "vehicle_id": state.vehicle_id,
-        "case_id": str(payload.get("case_id", ""))[:80],
-        "step_index": payload.get("step_index"),
-        "algorithm": "hmi_comparison.compare_frames",
-        "status": result.status,
-        "passed": bool(result.passed),
-        "similarity": round(float(result.similarity), 4),
-        "ms_ssim": round(float(result.structural_similarity), 4),
-        "color_similarity": round(float(result.color_similarity), 4),
-        "difference_ratio": round(float(result.difference_ratio), 4),
-        "valid_ratio": round(float(result.valid_ratio), 4),
-        "mean_delta_e": round(float(result.mean_delta_e), 4),
-        "p95_delta_e": round(float(result.p95_delta_e), 4),
-        "alignment": {
-            "success": bool(alignment.success),
-            "status": alignment.status,
-            "method": alignment.method,
-            "confidence": round(float(alignment.confidence), 4),
-        },
-        "difference_boxes": [list(map(int, box)) for box in result.boxes],
-        "critical_failures": list(result.critical_failures),
-        "annotated_actual": encode_comparison_preview(result.annotated),
-        "expected": {
-            "src": public_reference_image_url(expected_path),
-            "width": int(expected_image.shape[1]),
-            "height": int(expected_image.shape[0]),
-        },
-        "actual": {
-            "width": int(actual_image.shape[1]),
-            "height": int(actual_image.shape[0]),
-        },
-    }
+cockpit = CockpitRoutes(sys.modules[__name__])
+cockpit.register(app)
 
 
 @app.post("/api/vehicles/{vehicle_id}/body/blf")

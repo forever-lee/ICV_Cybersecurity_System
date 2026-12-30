@@ -1,0 +1,23 @@
+{
+  "videos": {
+    "01-EV460-空调设置-H264.mp4": {
+      "size": 8052144,
+      "sha256": "fa08cdc21cf9a4d7671c26cecbabecb148896d1e09e11e8e483b5c35743de730"
+    },
+    "39e003c38a6c9b83222aa5c2639c90cd.mp4": {
+      "size": 1208260,
+      "sha256": "f5559ddfb38dea8cf63474b1dc6b6104d355bb8d92a34b5ed3a231ffb7b8bd14"
+    }
+  },
+  "log": {
+    "name": "实车测试5-13口-11.16.blf",
+    "size": 224206,
+    "sha256": "3fc0671745bb0dd946640a5794250cea62058ac99e0eab101210daba67138574"
+  },
+  "order": [
+    "unlock_active_ventilation",
+    "unlock_window_ventilation",
+    "ac_self_drying"
+  ],
+  "after_change_ms": 200
+}

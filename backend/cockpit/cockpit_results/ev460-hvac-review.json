@@ -1,0 +1,76 @@
+{
+  "vehicle_id": "VHC-001",
+  "recorded_at": "2026-12-29T17:26:18+08:00",
+  "source": "实测人员确认中控开关状态及另行查看的 CAN 报文均正确。照片与报文未自动对时。",
+  "results": [
+    {
+      "case_id": "TC-DB-019",
+      "title": "解锁主动换气开启",
+      "verdict": "PASS",
+      "code": "UNLOCK_ACTIVE_VENTILATION_ON",
+      "expected": "/api/cockpit/baselines/expected/19/3d29ff86583d5337a9f7a9e8e3182aefe1236c5eb630670be5c125d7f29b3bd2",
+      "can_rule": {
+        "messageId": "0x330",
+        "messageName": "空调功能状态",
+        "signalName": "UnlockActiveVentilation",
+        "expectedRaw": 2,
+        "expectedText": "开启",
+        "byteIndex": 2,
+        "bitRange": "1:0",
+        "mask": 3,
+        "shift": 0,
+        "expectedMasked": 2,
+        "stableFrames": 2,
+        "timeoutMs": 2000,
+        "encoding": "Data[2] & 0x03 = 0x02",
+        "frameData": "Data[2] & 0x03 = 0x02"
+      }
+    },
+    {
+      "case_id": "TC-DB-021",
+      "title": "解锁降窗通风开启",
+      "verdict": "PASS",
+      "code": "UNLOCK_WINDOW_VENTILATION_ON",
+      "expected": "/api/cockpit/baselines/expected/21/0791d2dc2342547741938996e5b58046f5343ce22454d11dfffb9a14d0eb29d4",
+      "can_rule": {
+        "messageId": "0x330",
+        "messageName": "空调功能状态",
+        "signalName": "UnlockWindowVentilation",
+        "expectedRaw": 2,
+        "expectedText": "开启",
+        "byteIndex": 2,
+        "bitRange": "3:2",
+        "mask": 12,
+        "shift": 2,
+        "expectedMasked": 8,
+        "stableFrames": 2,
+        "timeoutMs": 2000,
+        "encoding": "Data[2] & 0x0C = 0x08",
+        "frameData": "Data[2] & 0x0C = 0x08"
+      }
+    },
+    {
+      "case_id": "TC-DB-023",
+      "title": "空调自干燥开启",
+      "verdict": "PASS",
+      "code": "AC_SELF_DRYING_ON",
+      "expected": "/api/cockpit/baselines/expected/23/ccb7bc231e7236c10fa27922ca5430ab5b6682439cbc8842e5b64b4e4f6afe0d",
+      "can_rule": {
+        "messageId": "0x330",
+        "messageName": "空调功能状态",
+        "signalName": "ACSelfDrying",
+        "expectedRaw": 2,
+        "expectedText": "开启",
+        "byteIndex": 2,
+        "bitRange": "5:4",
+        "mask": 48,
+        "shift": 4,
+        "expectedMasked": 32,
+        "stableFrames": 2,
+        "timeoutMs": 2000,
+        "encoding": "Data[2] & 0x30 = 0x20",
+        "frameData": "Data[2] & 0x30 = 0x20"
+      }
+    }
+  ]
+}
